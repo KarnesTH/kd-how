@@ -6,13 +6,21 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const APP: &str = "kd-how";
-const DEFAULT_CONFIG: &str = "limit = 3\ncolor = auto\nlang = auto\n";
+const DEFAULT_CONFIG: &str = "limit = 5\ncolor = auto\nlang = auto\n";
 
 #[derive(Debug, PartialEq)]
 pub struct Config {
     pub limit: usize,
     pub color: String,
     pub lang: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Learned {
+    pub picked: bool,
+    pub command: String,
+    pub line: String,
+    pub tokens: Vec<String>,
 }
 
 pub struct Storage {
@@ -43,7 +51,7 @@ impl Storage {
             Err(error) => return Err(error),
         };
         let mut config = Config {
-            limit: 3,
+            limit: 5,
             color: "auto".into(),
             lang: "auto".into(),
         };
@@ -74,35 +82,49 @@ impl Storage {
         Ok(config)
     }
 
-    /// Reads `history.txt` as `(task id, tokens)`; a missing file gives an empty history. Each
-    /// line is `time<TAB>task<TAB>tokens`, lines without three fields are skipped.
-    pub fn history(&self) -> io::Result<Vec<(String, Vec<String>)>> {
-        let text = match fs::read_to_string(self.data.join("history.txt")) {
-            Ok(text) => text,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(error) => return Err(error),
+    /// Reads `history.txt`; a missing file gives an empty history. Each line is
+    /// `time<TAB>+ or -<TAB>command<TAB>entry line<TAB>tokens`, other lines are skipped.
+    pub fn history(&self) -> io::Result<Vec<Learned>> {
+        let Some(text) = self.read("history.txt")? else {
+            return Ok(Vec::new());
         };
         Ok(text
             .lines()
             .filter_map(|line| {
-                let mut fields = line.split('\t');
-                let (_, task, tokens) = (fields.next()?, fields.next()?, fields.next()?);
-                Some((
-                    task.to_string(),
-                    tokens.split_whitespace().map(str::to_string).collect(),
-                ))
+                let fields: Vec<&str> = line.split('\t').collect();
+                let [_, sign, command, entry, tokens] = fields.as_slice() else {
+                    return None;
+                };
+                let tokens: Vec<String> = tokens.split_whitespace().map(str::to_string).collect();
+                let picked = match *sign {
+                    "+" => true,
+                    "-" => false,
+                    _ => return None,
+                };
+                (!command.is_empty() && !tokens.is_empty()).then(|| Learned {
+                    picked,
+                    command: command.to_string(),
+                    line: entry.to_string(),
+                    tokens,
+                })
             })
-            .filter(|(task, tokens): &(String, Vec<String>)| !task.is_empty() && !tokens.is_empty())
             .collect())
     }
 
-    /// Appends a confirmed choice to `history.txt` with the current time.
-    pub fn remember(&self, task: &str, tokens: &[String]) -> io::Result<()> {
+    /// Appends a picked (`+`) or rejected (`-`) entry with the question tokens and the current
+    /// time to `history.txt`.
+    pub fn remember(&self, learned: &Learned) -> io::Result<()> {
         let time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |duration| duration.as_secs());
         let clean = |value: &str| value.replace(['\t', '\r', '\n'], " ");
-        let line = format!("{time}\t{}\t{}\n", clean(task), clean(&tokens.join(" ")));
+        let line = format!(
+            "{time}\t{}\t{}\t{}\t{}\n",
+            if learned.picked { "+" } else { "-" },
+            clean(&learned.command),
+            clean(&learned.line),
+            clean(&learned.tokens.join(" "))
+        );
         Self::write(&self.data.join("history.txt"), &line, true)
     }
 
@@ -113,6 +135,20 @@ impl Storage {
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
             Err(error) => Err(error),
         }
+    }
+
+    /// Reads a file of the data directory; `None` when it does not exist.
+    pub fn read(&self, name: &str) -> io::Result<Option<String>> {
+        match fs::read_to_string(self.data.join(name)) {
+            Ok(text) => Ok(Some(text)),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Replaces a file of the data directory.
+    pub fn store(&self, name: &str, text: &str) -> io::Result<()> {
+        Self::write(&self.data.join(name), text, false)
     }
 
     /// Writes or appends text with mode `0600`, creating the directory with mode `0700`.
@@ -170,7 +206,7 @@ mod tests {
         assert_eq!(
             config,
             Config {
-                limit: 3,
+                limit: 5,
                 color: "auto".into(),
                 lang: "auto".into()
             }
@@ -183,7 +219,7 @@ mod tests {
         let config = storage.config().unwrap();
         assert_eq!(
             (config.limit, config.color.as_str(), config.lang.as_str()),
-            (3, "never", "auto")
+            (5, "never", "auto")
         );
         let mode = fs::metadata(storage.config.join("config"))
             .unwrap()
@@ -197,23 +233,36 @@ mod tests {
     fn remembers_and_forgets() {
         let storage = storage("history");
         assert!(storage.history().unwrap().is_empty());
-        storage
-            .remember(
-                "zip.extract.select",
-                &["verzeichni".into(), "fmt:zip".into()],
-            )
-            .unwrap();
-        storage.remember("zip\tlist", &["inhalt".into()]).unwrap();
+        let picked = Learned {
+            picked: true,
+            command: "sort".into(),
+            line: "-n, --numeric-sort".into(),
+            tokens: vec!["zahl".into(), "sortier".into()],
+        };
+        let rejected = Learned {
+            picked: false,
+            command: "uniq".into(),
+            line: "uniq\t-c".into(),
+            tokens: vec!["zahl".into()],
+        };
+        storage.remember(&picked).unwrap();
+        storage.remember(&rejected).unwrap();
         let history = storage.history().unwrap();
-        assert_eq!(
-            history[0],
-            (
-                "zip.extract.select".to_string(),
-                vec!["verzeichni".to_string(), "fmt:zip".to_string()]
-            )
-        );
-        assert_eq!(history[1].0, "zip list");
+        assert_eq!(history[0], picked);
+        assert!(!history[1].picked);
+        assert_eq!(history[1].line, "uniq -c");
         assert!(storage.forget().unwrap());
         assert!(!storage.forget().unwrap());
+    }
+
+    #[test]
+    fn stores_and_reads_data_files() {
+        let storage = storage("data");
+        assert_eq!(storage.read("manual.en.json").unwrap(), None);
+        storage.store("manual.en.json", "{}").unwrap();
+        assert_eq!(
+            storage.read("manual.en.json").unwrap().as_deref(),
+            Some("{}")
+        );
     }
 }

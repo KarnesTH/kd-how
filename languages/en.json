@@ -7,7 +7,7 @@
     "ask": "<question...>"
   },
   "help": {
-    "limit": "number of suggestions when the question is ambiguous",
+    "limit": "number of suggestions per choice",
     "forget": "delete the learned choices",
     "color": "auto, always, never",
     "lang": "auto, en, de",
@@ -21,22 +21,18 @@
   },
   "prompt": {
     "query": "What do you want to do?",
-    "next": "Next",
-    "choose": "What do you mean?"
+    "choose": "Which one fits?"
   },
   "choice": {
-    "fits": "Fits, new question",
-    "others": "Other suggestions",
-    "new": "New question",
-    "quit": "Quit",
     "none": "None of these"
   },
   "answer": {
-    "unsure": "Not clear. These fit best:",
+    "choices": "These fit best:",
     "unknown": "I did not understand that.",
-    "hint": "Describe the task, for example \"extract zip\" or \"delete old files\".",
-    "missing": "{{tool}} is not installed",
-    "danger": "Caution: changes or deletes data. Check first, then run."
+    "hint": "Describe the task, for example \"sort files\" or \"extract zip\".",
+    "exhausted": "I have no more matching entries.",
+    "english": "This manual page exists only in English",
+    "more": "More"
   },
   "history": {
     "forgotten": "Learned choices deleted",
@@ -48,8 +44,14 @@
     "missing_value": "Value missing for {{flag}}",
     "conflict": "Cannot be combined: {{flags}}",
     "arguments": "Invalid arguments",
-    "data": "Task data is broken: {{detail}}",
+    "data": "Word lists are broken: {{detail}}",
     "storage": "Data directory not available, continuing without learning",
-    "history": "Choice could not be saved or deleted"
+    "history": "Choice could not be saved or deleted",
+    "manual": "No manual pages found. Is man installed?",
+    "cache": "Manual pages could not be cached"
+  },
+  "manual": {
+    "reading": "Reading manual pages",
+    "read": "{{pages}} manual pages read"
   }
 }

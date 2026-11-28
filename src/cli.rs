@@ -2,13 +2,15 @@ use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{ArgAction, CommandFactory, Parser};
 use lingua_i18n_rs::prelude::*;
 
-use crate::core::storage::{Config, Storage};
-use crate::core::tasks::{Answer, Tasks};
-use crate::core::{Finder, Outcome};
+use crate::core::manual::{Kind, Manual};
+use crate::core::storage::{Config, Learned, Storage};
+use crate::core::{Answer, Finder, Outcome};
+use crate::kd_cli::bar::BarStyle;
 use crate::kd_cli::choice_prompt::Choice;
 use crate::kd_cli::help_formatter::HelpFormatter;
 use crate::kd_cli::input::Input;
 use crate::kd_cli::output::Output;
+use crate::kd_cli::progress::{Progress, ProgressUnit};
 use crate::kd_cli::prompt::PromptError;
 use crate::kd_cli::select::Select;
 use crate::kd_cli::terminal::Terminal;
@@ -21,6 +23,7 @@ const LANGUAGES: &[(&str, &str)] = &[
 const EXIT_OK: i32 = 0;
 const EXIT_ERROR: i32 = 1;
 const EXIT_ARGS: i32 = 2;
+const HINT_LENGTH: usize = 70;
 
 #[derive(Parser)]
 #[command(name = "how", disable_help_flag = true, disable_version_flag = true)]
@@ -63,7 +66,7 @@ impl Cli {
             .as_ref()
             .and_then(|storage| storage.config().ok())
             .unwrap_or(Config {
-                limit: 3,
+                limit: 5,
                 color: "auto".into(),
                 lang: "auto".into(),
             });
@@ -91,7 +94,7 @@ impl Cli {
             config,
             storage,
         }
-            .dispatch()
+        .dispatch()
     }
 
     fn dispatch(&self) -> i32 {
@@ -120,12 +123,8 @@ impl Cli {
             };
         }
 
-        let tasks = match Tasks::load() {
-            Ok(tasks) => tasks,
-            Err(detail) => {
-                Output::error(&tw("error.data", &[("detail", &detail)]), "");
-                return EXIT_ERROR;
-            }
+        let Some(manual) = self.manual() else {
+            return EXIT_ERROR;
         };
         let history = match &self.storage {
             Some(storage) => storage.history().unwrap_or_default(),
@@ -134,7 +133,13 @@ impl Cli {
                 Vec::new()
             }
         };
-        let finder = Finder::new(tasks, &history);
+        let finder = match Finder::new(manual, history) {
+            Ok(finder) => finder,
+            Err(detail) => {
+                Output::error(&tw("error.data", &[("detail", &detail)]), "");
+                return EXIT_ERROR;
+            }
+        };
 
         if self.args.words.is_empty() {
             return match self.interactive(&finder) {
@@ -142,15 +147,11 @@ impl Cli {
                 Err(_) => EXIT_ERROR,
             };
         }
-        let (outcome, _) = finder.ask(
-            &self.args.words.join(" "),
-            Texts::get().german,
-            self.limit(),
-        );
+        let (outcome, _) = finder.ask(&self.args.words.join(" "), self.limit(), &[]);
         match outcome {
             Outcome::Sure(answer) => Self::show(&answer),
-            Outcome::Unsure(answers) => {
-                Output::info(&t("answer.unsure"), "");
+            Outcome::Choices(answers) => {
+                Output::info(&t("answer.choices"), "");
                 answers.iter().for_each(Self::show);
             }
             Outcome::Unknown => Output::info(&t("answer.unknown"), &t("answer.hint")),
@@ -158,74 +159,149 @@ impl Cli {
         EXIT_OK
     }
 
-    /// Asks one question and answers it. A sure answer is shown directly, an unsure one lets
-    /// the user pick and the picked answer is remembered for learning. A prompt error is already
-    /// printed by kd-ui.
+    /// Loads the manual of the installed commands in the user's language. A cached manual with
+    /// the same fingerprint is used as is; otherwise all pages are read with a progress line
+    /// and the result is cached in the data directory.
+    fn manual(&self) -> Option<Manual> {
+        let german = Texts::get().german;
+        let sources = Manual::sources(german);
+        if sources.list.is_empty() {
+            Output::error(&t("error.manual"), "");
+            return None;
+        }
+        let name = format!("manual.{}.json", if german { "de" } else { "en" });
+        if let Some(storage) = &self.storage
+            && let Ok(Some(text)) = storage.read(&name)
+            && let Some(manual) = Manual::from_json(&text, sources.fingerprint)
+        {
+            return Some(manual);
+        }
+
+        let mut progress = Progress::new(
+            &t("manual.reading"),
+            sources.list.len() as u64,
+            ProgressUnit::Count,
+            BarStyle::Block,
+        );
+        let manual = Manual::build(sources, &|| progress.advance(1));
+        progress.finish(&tw(
+            "manual.read",
+            &[("pages", &manual.pages.len().to_string())],
+        ));
+        if let Some(storage) = &self.storage
+            && storage.store(&name, &manual.to_json()).is_err()
+        {
+            Output::warn(&t("error.cache"), "");
+        }
+        Some(manual)
+    }
+
+    /// Asks one question. A sure answer is shown directly. Otherwise the user picks one of the
+    /// choices, which is remembered and shown, or "none of these", which remembers all shown
+    /// choices as rejected and asks again without them until nothing is left. A prompt error is
+    /// already printed by kd-ui.
     fn interactive(&self, finder: &Finder) -> Result<(), PromptError> {
         let input = match Input::new(&t("prompt.query")).text() {
             Ok(input) => input,
             Err(PromptError::Aborted) => return Ok(()),
             Err(error) => return Err(error),
         };
-        let (outcome, query) = finder.ask(&input, Texts::get().german, self.limit());
-        let picked = match outcome {
-            Outcome::Sure(answer) => {
-                Self::show(&answer);
-                return Ok(());
+        let mut rejected: Vec<(String, String)> = Vec::new();
+        loop {
+            let (outcome, tokens) = finder.ask(&input, self.limit(), &rejected);
+            let answers = match outcome {
+                Outcome::Sure(answer) => {
+                    Self::show(&answer);
+                    return Ok(());
+                }
+                Outcome::Unknown if rejected.is_empty() => {
+                    Output::info(&t("answer.unknown"), &t("answer.hint"));
+                    return Ok(());
+                }
+                Outcome::Unknown => {
+                    Output::info(&t("answer.exhausted"), "");
+                    return Ok(());
+                }
+                Outcome::Choices(answers) => answers,
+            };
+
+            let mut choices: Vec<Choice> = answers
+                .iter()
+                .map(|answer| Choice::new(&Self::label(answer), &Self::hint(&answer.text)))
+                .collect();
+            choices.push(t("choice.none").as_str().into());
+            let index = match Select::new(&t("prompt.choose"), choices).run() {
+                Ok(index) => index,
+                Err(PromptError::Aborted) => return Ok(()),
+                Err(error) => return Err(error),
+            };
+
+            match answers.get(index) {
+                Some(answer) => {
+                    self.remember(answer, &tokens, true);
+                    Self::show(answer);
+                    return Ok(());
+                }
+                None => {
+                    for answer in &answers {
+                        self.remember(answer, &tokens, false);
+                        rejected.push((answer.command.clone(), answer.line.clone()));
+                    }
+                }
             }
-            Outcome::Unsure(answers) => {
-                Output::info(&t("answer.unsure"), "");
-                self.pick(answers)?
-            }
-            Outcome::Unknown => {
-                Output::info(&t("answer.unknown"), &t("answer.hint"));
-                return Ok(());
-            }
+        }
+    }
+
+    /// Appends the picked or rejected answer with the question tokens to the history.
+    fn remember(&self, answer: &Answer, tokens: &[String], picked: bool) {
+        let Some(storage) = &self.storage else {
+            return;
         };
-        if let (Some(answer), Some(storage)) = (picked, &self.storage)
-            && storage.remember(&answer.task, &query.tokens()).is_err()
-        {
+        let learned = Learned {
+            picked,
+            command: answer.command.clone(),
+            line: answer.line.clone(),
+            tokens: tokens.to_vec(),
+        };
+        if storage.remember(&learned).is_err() {
             Output::warn(&t("error.history"), "");
         }
-        Ok(())
     }
 
-    /// Lets the user pick one of the answers (title, command line as hint) or none, shows the
-    /// picked one and returns it.
-    fn pick(&self, answers: Vec<Answer>) -> Result<Option<Answer>, PromptError> {
-        if answers.is_empty() {
-            Output::info(&t("answer.unknown"), &t("answer.hint"));
-            return Ok(None);
-        }
-        let mut choices: Vec<Choice> = answers
-            .iter()
-            .map(|answer| Choice::new(&answer.title, &answer.line))
-            .collect();
-        choices.push(t("choice.none").as_str().into());
-        let index = match Select::new(&t("prompt.choose"), choices).run() {
-            Ok(index) => index,
-            Err(PromptError::Aborted) => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        let Some(answer) = answers.into_iter().nth(index) else {
-            return Ok(None);
-        };
-        Self::show(&answer);
-        Ok(Some(answer))
-    }
-
-    /// Prints title, command line, description and the warnings for a missing tool and for
-    /// tasks that change or delete data.
+    /// Prints command and summary as title, the entry line, its text from the manual page, a
+    /// note when the page exists only in English and where to read more.
     fn show(answer: &Answer) {
-        Output::section(&answer.title, "");
+        Output::section(&format!("{} · {}", answer.command, answer.summary), "");
         Output::value(&answer.line);
-        Output::note(&answer.description, "");
-        if !answer.installed {
-            Output::warn(&tw("answer.missing", &[("tool", &answer.tool)]), "");
+        if !answer.text.is_empty() {
+            Output::note(&answer.text, "");
         }
-        if answer.danger {
-            Output::warn(&t("answer.danger"), "");
+        if answer.english && Texts::get().german {
+            Output::info(&t("answer.english"), "");
         }
+        Output::detail(
+            &t("answer.more"),
+            &format!("man {} {}", answer.section, answer.command),
+        );
+    }
+
+    /// The select label: options with their command in front, synopsis and example lines as
+    /// they are.
+    fn label(answer: &Answer) -> String {
+        match answer.kind {
+            Kind::Option => format!("{}  {}", answer.command, answer.line),
+            Kind::Synopsis | Kind::Example => answer.line.clone(),
+        }
+    }
+
+    /// The first sentence of the text, cut after 70 characters.
+    fn hint(text: &str) -> String {
+        let sentence = text.split(". ").next().unwrap_or_default();
+        if sentence.chars().count() <= HINT_LENGTH {
+            return sentence.to_string();
+        }
+        let cut: String = sentence.chars().take(HINT_LENGTH).collect();
+        format!("{} …", cut.trim_end())
     }
 
     fn limit(&self) -> usize {

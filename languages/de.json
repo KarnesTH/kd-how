@@ -7,7 +7,7 @@
     "ask": "<frage...>"
   },
   "help": {
-    "limit": "Anzahl Vorschläge, wenn die Frage nicht eindeutig ist",
+    "limit": "Anzahl Vorschläge pro Auswahl",
     "forget": "gelernte Auswahl löschen",
     "color": "auto, always, never",
     "lang": "auto, en, de",
@@ -21,22 +21,18 @@
   },
   "prompt": {
     "query": "Was willst du machen?",
-    "next": "Weiter",
-    "choose": "Was meinst du?"
+    "choose": "Was davon passt?"
   },
   "choice": {
-    "fits": "Passt, neue Frage",
-    "others": "Andere Vorschläge",
-    "new": "Neue Frage",
-    "quit": "Beenden",
     "none": "Nichts davon"
   },
   "answer": {
-    "unsure": "Nicht eindeutig. Das passt am ehesten:",
+    "choices": "Das passt am ehesten:",
     "unknown": "Das habe ich nicht verstanden.",
-    "hint": "Beschreib die Aufgabe, zum Beispiel „zip entpacken“ oder „alte Dateien löschen“.",
-    "missing": "{{tool}} ist nicht installiert",
-    "danger": "Achtung: verändert oder löscht Daten. Erst prüfen, dann ausführen."
+    "hint": "Beschreib die Aufgabe, zum Beispiel „Dateien sortieren“ oder „zip entpacken“.",
+    "exhausted": "Mehr passende Einträge habe ich nicht.",
+    "english": "Diese Manpage gibt es nur auf Englisch",
+    "more": "Mehr dazu"
   },
   "history": {
     "forgotten": "Gelernte Auswahl gelöscht",
@@ -48,8 +44,14 @@
     "missing_value": "Wert fehlt für {{flag}}",
     "conflict": "Passen nicht zusammen: {{flags}}",
     "arguments": "Ungültige Argumente",
-    "data": "Aufgaben-Daten fehlerhaft: {{detail}}",
+    "data": "Wortlisten fehlerhaft: {{detail}}",
     "storage": "Datenverzeichnis nicht verfügbar, ohne Lernen weiter",
-    "history": "Auswahl konnte nicht gespeichert oder gelöscht werden"
+    "history": "Auswahl konnte nicht gespeichert oder gelöscht werden",
+    "manual": "Keine Manpages gefunden. Ist man installiert?",
+    "cache": "Manpages konnten nicht zwischengespeichert werden"
+  },
+  "manual": {
+    "reading": "Manpages einlesen",
+    "read": "{{pages}} Manpages eingelesen"
   }
 }

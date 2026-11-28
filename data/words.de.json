@@ -1,0 +1,980 @@
+{
+  "stopwords": [
+    "aber",
+    "alle",
+    "allem",
+    "allen",
+    "aller",
+    "alles",
+    "als",
+    "also",
+    "am",
+    "an",
+    "ander",
+    "andere",
+    "anderen",
+    "anderer",
+    "anderes",
+    "auch",
+    "auf",
+    "aus",
+    "bei",
+    "beim",
+    "bin",
+    "bis",
+    "bitte",
+    "bzw",
+    "da",
+    "damit",
+    "dann",
+    "darf",
+    "das",
+    "dass",
+    "dem",
+    "den",
+    "denen",
+    "der",
+    "deren",
+    "des",
+    "dessen",
+    "die",
+    "dies",
+    "diese",
+    "diesem",
+    "diesen",
+    "dieser",
+    "dieses",
+    "doch",
+    "dort",
+    "du",
+    "durch",
+    "ein",
+    "eine",
+    "einem",
+    "einen",
+    "einer",
+    "eines",
+    "einige",
+    "er",
+    "es",
+    "etwa",
+    "etwas",
+    "euch",
+    "euer",
+    "für",
+    "gegen",
+    "gibt",
+    "hat",
+    "hatte",
+    "hier",
+    "hin",
+    "ich",
+    "ihm",
+    "ihn",
+    "ihr",
+    "ihre",
+    "im",
+    "in",
+    "ins",
+    "ist",
+    "ja",
+    "jede",
+    "jedem",
+    "jeden",
+    "jeder",
+    "jedes",
+    "jetzt",
+    "kann",
+    "kein",
+    "keine",
+    "können",
+    "könnte",
+    "man",
+    "mehr",
+    "mein",
+    "meine",
+    "meinem",
+    "meinen",
+    "meiner",
+    "mich",
+    "mir",
+    "mit",
+    "muss",
+    "möchte",
+    "nach",
+    "nicht",
+    "noch",
+    "nun",
+    "nur",
+    "ob",
+    "oder",
+    "ohne",
+    "sehr",
+    "sein",
+    "seine",
+    "sich",
+    "sie",
+    "sind",
+    "so",
+    "soll",
+    "sollen",
+    "sollte",
+    "sonst",
+    "um",
+    "und",
+    "uns",
+    "unser",
+    "unter",
+    "vom",
+    "von",
+    "vor",
+    "wann",
+    "war",
+    "was",
+    "weil",
+    "welche",
+    "welchem",
+    "welchen",
+    "welcher",
+    "welches",
+    "wenn",
+    "wer",
+    "werden",
+    "wie",
+    "will",
+    "wir",
+    "wird",
+    "wo",
+    "wurde",
+    "würde",
+    "zu",
+    "zum",
+    "zur",
+    "über"
+  ],
+  "translations": {
+    "sortieren": [
+      "sort"
+    ],
+    "sortierung": [
+      "sort"
+    ],
+    "reihenfolge": [
+      "order",
+      "sort"
+    ],
+    "umkehren": [
+      "reverse"
+    ],
+    "rückwärts": [
+      "reverse"
+    ],
+    "vergleichen": [
+      "compare",
+      "diff",
+      "unterschied"
+    ],
+    "unterschied": [
+      "difference",
+      "differ",
+      "compare",
+      "vergleichen"
+    ],
+    "differenz": [
+      "difference",
+      "differ",
+      "compare",
+      "unterschied",
+      "vergleichen"
+    ],
+    "gleich": [
+      "identical",
+      "equal",
+      "same"
+    ],
+    "datei": [
+      "file"
+    ],
+    "verzeichnis": [
+      "directory"
+    ],
+    "ordner": [
+      "directory",
+      "folder"
+    ],
+    "unterordner": [
+      "subdirectory",
+      "recursive"
+    ],
+    "rekursiv": [
+      "recursive"
+    ],
+    "pfad": [
+      "path"
+    ],
+    "name": [
+      "name"
+    ],
+    "endung": [
+      "extension",
+      "suffix"
+    ],
+    "kopieren": [
+      "copy"
+    ],
+    "verschieben": [
+      "move"
+    ],
+    "umbenennen": [
+      "rename",
+      "move",
+      "verschieben"
+    ],
+    "löschen": [
+      "remove",
+      "delete",
+      "entfernen"
+    ],
+    "entfernen": [
+      "remove",
+      "delete",
+      "löschen"
+    ],
+    "erstellen": [
+      "create"
+    ],
+    "anlegen": [
+      "create",
+      "make"
+    ],
+    "erzeugen": [
+      "create",
+      "generate"
+    ],
+    "suchen": [
+      "search",
+      "find",
+      "grep",
+      "pattern",
+      "muster"
+    ],
+    "finden": [
+      "find",
+      "search",
+      "suchen"
+    ],
+    "durchsuchen": [
+      "search"
+    ],
+    "packen": [
+      "archive",
+      "compress",
+      "pack"
+    ],
+    "entpacken": [
+      "extract",
+      "unpack"
+    ],
+    "auspacken": [
+      "extract"
+    ],
+    "extrahieren": [
+      "extract"
+    ],
+    "komprimieren": [
+      "compress"
+    ],
+    "dekomprimieren": [
+      "decompress",
+      "uncompress"
+    ],
+    "archiv": [
+      "archive"
+    ],
+    "anzeigen": [
+      "show",
+      "display",
+      "print",
+      "list",
+      "ausgeben"
+    ],
+    "zeigen": [
+      "show",
+      "display"
+    ],
+    "ausgeben": [
+      "print",
+      "output",
+      "write",
+      "anzeigen"
+    ],
+    "auflisten": [
+      "list"
+    ],
+    "liste": [
+      "list"
+    ],
+    "inhalt": [
+      "content",
+      "contents"
+    ],
+    "lesen": [
+      "read"
+    ],
+    "schreiben": [
+      "write"
+    ],
+    "öffnen": [
+      "open"
+    ],
+    "bearbeiten": [
+      "edit"
+    ],
+    "ändern": [
+      "change",
+      "modify"
+    ],
+    "größe": [
+      "size"
+    ],
+    "gross": [
+      "large",
+      "big"
+    ],
+    "klein": [
+      "small"
+    ],
+    "speicherplatz": [
+      "disk",
+      "space",
+      "usage",
+      "dateisystem",
+      "belegung",
+      "platz"
+    ],
+    "belegung": [
+      "usage"
+    ],
+    "frei": [
+      "free",
+      "available"
+    ],
+    "festplatte": [
+      "disk"
+    ],
+    "partition": [
+      "partition"
+    ],
+    "laufwerk": [
+      "drive",
+      "device"
+    ],
+    "gerät": [
+      "device"
+    ],
+    "einhängen": [
+      "mount"
+    ],
+    "aushängen": [
+      "unmount",
+      "umount"
+    ],
+    "dateisystem": [
+      "filesystem"
+    ],
+    "formatieren": [
+      "format",
+      "make",
+      "filesystem"
+    ],
+    "prozess": [
+      "process"
+    ],
+    "programm": [
+      "program",
+      "process"
+    ],
+    "beenden": [
+      "kill",
+      "terminate",
+      "stop",
+      "signal"
+    ],
+    "abbrechen": [
+      "kill",
+      "abort"
+    ],
+    "signal": [
+      "signal"
+    ],
+    "laufen": [
+      "running",
+      "run"
+    ],
+    "ausführen": [
+      "execute",
+      "run"
+    ],
+    "starten": [
+      "start"
+    ],
+    "stoppen": [
+      "stop"
+    ],
+    "neustarten": [
+      "restart"
+    ],
+    "neu": [
+      "new"
+    ],
+    "dienst": [
+      "service",
+      "unit"
+    ],
+    "aktivieren": [
+      "enable"
+    ],
+    "deaktivieren": [
+      "disable"
+    ],
+    "status": [
+      "status"
+    ],
+    "rechte": [
+      "permission",
+      "mode",
+      "modus",
+      "berechtigung",
+      "zugriffsrecht"
+    ],
+    "berechtigung": [
+      "permission",
+      "mode",
+      "modus",
+      "rechte"
+    ],
+    "zugriff": [
+      "access",
+      "permission"
+    ],
+    "besitzer": [
+      "owner"
+    ],
+    "eigentümer": [
+      "owner"
+    ],
+    "benutzer": [
+      "user"
+    ],
+    "nutzer": [
+      "user"
+    ],
+    "gruppe": [
+      "group"
+    ],
+    "passwort": [
+      "password"
+    ],
+    "kennwort": [
+      "password"
+    ],
+    "anmelden": [
+      "login"
+    ],
+    "ausführbar": [
+      "executable"
+    ],
+    "lesbar": [
+      "readable"
+    ],
+    "schreibbar": [
+      "writable"
+    ],
+    "zeile": [
+      "line"
+    ],
+    "spalte": [
+      "column",
+      "field"
+    ],
+    "feld": [
+      "field"
+    ],
+    "wort": [
+      "word"
+    ],
+    "zeichen": [
+      "character",
+      "char"
+    ],
+    "buchstabe": [
+      "letter",
+      "character"
+    ],
+    "zählen": [
+      "count",
+      "anzahl"
+    ],
+    "anzahl": [
+      "number",
+      "count",
+      "zählen"
+    ],
+    "zahl": [
+      "number",
+      "numeric"
+    ],
+    "nummer": [
+      "number"
+    ],
+    "nummerieren": [
+      "number"
+    ],
+    "ersetzen": [
+      "replace",
+      "substitute"
+    ],
+    "einfügen": [
+      "insert"
+    ],
+    "anhängen": [
+      "append"
+    ],
+    "teilen": [
+      "split"
+    ],
+    "aufteilen": [
+      "split"
+    ],
+    "zusammenfügen": [
+      "join",
+      "merge",
+      "concatenate"
+    ],
+    "verbinden": [
+      "join",
+      "connect"
+    ],
+    "doppelt": [
+      "duplicate",
+      "repeated"
+    ],
+    "eindeutig": [
+      "unique"
+    ],
+    "einzigartig": [
+      "unique"
+    ],
+    "trennzeichen": [
+      "delimiter",
+      "separator"
+    ],
+    "leerzeichen": [
+      "blank",
+      "space",
+      "whitespace"
+    ],
+    "groß": [
+      "upper",
+      "large"
+    ],
+    "großbuchstabe": [
+      "uppercase",
+      "upper"
+    ],
+    "kleinbuchstabe": [
+      "lowercase",
+      "lower"
+    ],
+    "anfang": [
+      "head",
+      "beginning",
+      "first"
+    ],
+    "erste": [
+      "first"
+    ],
+    "ende": [
+      "end",
+      "tail",
+      "last"
+    ],
+    "letzte": [
+      "last",
+      "tail"
+    ],
+    "text": [
+      "text"
+    ],
+    "muster": [
+      "pattern"
+    ],
+    "ausdruck": [
+      "expression",
+      "regex"
+    ],
+    "schreibweise": [
+      "case"
+    ],
+    "netzwerk": [
+      "network"
+    ],
+    "verbindung": [
+      "connection"
+    ],
+    "schnittstelle": [
+      "interface"
+    ],
+    "adresse": [
+      "address"
+    ],
+    "port": [
+      "port",
+      "socket"
+    ],
+    "server": [
+      "server",
+      "host"
+    ],
+    "rechner": [
+      "host",
+      "machine",
+      "computer"
+    ],
+    "herunterladen": [
+      "download",
+      "fetch",
+      "get",
+      "retrieve",
+      "url"
+    ],
+    "hochladen": [
+      "upload"
+    ],
+    "übertragen": [
+      "transfer",
+      "copy"
+    ],
+    "erreichbar": [
+      "reachable",
+      "ping"
+    ],
+    "protokoll": [
+      "log",
+      "protocol"
+    ],
+    "logdatei": [
+      "log"
+    ],
+    "meldung": [
+      "message"
+    ],
+    "fehler": [
+      "error"
+    ],
+    "warnung": [
+      "warning"
+    ],
+    "zeit": [
+      "time"
+    ],
+    "datum": [
+      "date"
+    ],
+    "uhrzeit": [
+      "time",
+      "clock"
+    ],
+    "tag": [
+      "day"
+    ],
+    "alt": [
+      "old",
+      "older"
+    ],
+    "älter": [
+      "older",
+      "old"
+    ],
+    "neuer": [
+      "newer"
+    ],
+    "geändert": [
+      "modified",
+      "changed"
+    ],
+    "änderung": [
+      "modification",
+      "change"
+    ],
+    "leer": [
+      "empty"
+    ],
+    "versteckt": [
+      "hidden"
+    ],
+    "verknüpfung": [
+      "link",
+      "symbolic"
+    ],
+    "link": [
+      "link"
+    ],
+    "symbolisch": [
+      "symbolic"
+    ],
+    "ausgabe": [
+      "output"
+    ],
+    "eingabe": [
+      "input"
+    ],
+    "standardausgabe": [
+      "stdout",
+      "output"
+    ],
+    "umleiten": [
+      "redirect"
+    ],
+    "speicher": [
+      "memory"
+    ],
+    "arbeitsspeicher": [
+      "memory",
+      "ram"
+    ],
+    "auslastung": [
+      "load",
+      "usage"
+    ],
+    "prozessor": [
+      "cpu",
+      "processor"
+    ],
+    "system": [
+      "system"
+    ],
+    "kernel": [
+      "kernel"
+    ],
+    "version": [
+      "version"
+    ],
+    "hilfe": [
+      "help"
+    ],
+    "anleitung": [
+      "manual"
+    ],
+    "handbuch": [
+      "manual"
+    ],
+    "paket": [
+      "package"
+    ],
+    "installieren": [
+      "install"
+    ],
+    "deinstallieren": [
+      "remove",
+      "uninstall"
+    ],
+    "aktualisieren": [
+      "update",
+      "upgrade"
+    ],
+    "prüfsumme": [
+      "checksum",
+      "sum",
+      "hash"
+    ],
+    "prüfen": [
+      "check",
+      "verify",
+      "test"
+    ],
+    "überprüfen": [
+      "check",
+      "verify"
+    ],
+    "testen": [
+      "test"
+    ],
+    "verschlüsseln": [
+      "encrypt"
+    ],
+    "entschlüsseln": [
+      "decrypt"
+    ],
+    "schlüssel": [
+      "key"
+    ],
+    "zertifikat": [
+      "certificate"
+    ],
+    "warten": [
+      "wait",
+      "sleep"
+    ],
+    "wiederholen": [
+      "repeat"
+    ],
+    "beobachten": [
+      "watch",
+      "follow"
+    ],
+    "verfolgen": [
+      "follow",
+      "trace"
+    ],
+    "fortlaufend": [
+      "follow",
+      "continuous",
+      "wachsen"
+    ],
+    "bildschirm": [
+      "screen",
+      "terminal"
+    ],
+    "terminal": [
+      "terminal"
+    ],
+    "befehl": [
+      "command"
+    ],
+    "variable": [
+      "variable"
+    ],
+    "umgebung": [
+      "environment"
+    ],
+    "ausschließen": [
+      "exclude"
+    ],
+    "ausschliessen": [
+      "exclude"
+    ],
+    "einschließen": [
+      "include"
+    ],
+    "ignorieren": [
+      "ignore"
+    ],
+    "überspringen": [
+      "skip"
+    ],
+    "nur": [
+      "only"
+    ],
+    "alle": [
+      "all"
+    ],
+    "mehrere": [
+      "multiple"
+    ],
+    "bestimmt": [
+      "specific",
+      "certain"
+    ],
+    "ausgewählt": [
+      "selected"
+    ],
+    "ziel": [
+      "target",
+      "destination"
+    ],
+    "quelle": [
+      "source"
+    ],
+    "zielordner": [
+      "target",
+      "directory"
+    ],
+    "sicherung": [
+      "backup"
+    ],
+    "backup": [
+      "backup"
+    ],
+    "synchronisieren": [
+      "sync",
+      "synchronize"
+    ],
+    "spiegeln": [
+      "mirror"
+    ],
+    "mounten": [
+      "mount"
+    ],
+    "baum": [
+      "tree"
+    ],
+    "struktur": [
+      "structure",
+      "tree"
+    ],
+    "hierarchie": [
+      "hierarchy"
+    ],
+    "tiefe": [
+      "depth"
+    ],
+    "zufällig": [
+      "random"
+    ],
+    "mischen": [
+      "shuffle",
+      "random"
+    ],
+    "numerisch": [
+      "numeric"
+    ],
+    "alphabetisch": [
+      "alphabetical",
+      "dictionary"
+    ],
+    "summe": [
+      "sum",
+      "total"
+    ],
+    "gesamt": [
+      "total"
+    ],
+    "durchschnitt": [
+      "average"
+    ],
+    "statistik": [
+      "statistics"
+    ],
+    "herunterfahren": [
+      "shutdown",
+      "poweroff"
+    ],
+    "neustart": [
+      "reboot",
+      "restart"
+    ],
+    "benutzerkonto": [
+      "account",
+      "user"
+    ],
+    "umwandeln": [
+      "convert"
+    ],
+    "konvertieren": [
+      "convert"
+    ],
+    "kodierung": [
+      "encoding"
+    ],
+    "zeichensatz": [
+      "charset",
+      "encoding"
+    ],
+    "offen": [
+      "open",
+      "listening",
+      "listen"
+    ]
+  }
+}

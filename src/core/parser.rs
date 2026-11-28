@@ -1,248 +1,104 @@
 use std::collections::HashSet;
 
-const SUFFIXES: &[&str] = &["ing", "ern", "ed", "en", "er", "es", "e", "n", "s"];
+const SUFFIXES: &[&str] = &["ing", "ern", "ed", "en", "er", "es", "e", "n", "s", "t"];
 const MIN_STEM: usize = 3;
-const ARCHIVE_EXTENSIONS: &[(&str, &str)] = &[
-    ("tar.gz", "tar"),
-    ("tar.xz", "tar"),
-    ("tar.bz2", "tar"),
-    ("tgz", "tar"),
-    ("txz", "tar"),
-    ("tbz2", "tar"),
-    ("tar", "tar"),
-    ("zip", "zip"),
-    ("7z", "7z"),
-    ("gz", "gz"),
-];
-const FORMAT_WORDS: &[(&str, &str)] = &[
-    ("zip", "zip"),
-    ("unzip", "zip"),
-    ("zippen", "zip"),
-    ("zippe", "zip"),
-    ("tar", "tar"),
-    ("tgz", "tar"),
-    ("tarball", "tar"),
-    ("tarren", "tar"),
-    ("gz", "gz"),
-    ("gzip", "gz"),
-    ("7z", "7z"),
-    ("7zip", "7z"),
-];
-const SELECTION_WORDS: &[&str] = &[
-    "bestimmt",
-    "einzeln",
-    "nur",
-    "ausgewählt",
-    "specific",
-    "certain",
-    "only",
-    "single",
-    "selected",
-];
-const TARGET_WORDS: &[&str] = &[
-    "ziel",
-    "zielordner",
-    "zielverzeichnis",
-    "nach",
-    "woanders",
-    "anderen",
-    "into",
-    "target",
-    "destination",
-];
-const DAY_UNITS: &[(&str, u32)] = &[
-    ("tag", 1),
-    ("tage", 1),
-    ("tagen", 1),
-    ("day", 1),
-    ("days", 1),
-    ("woche", 7),
-    ("wochen", 7),
-    ("week", 7),
-    ("weeks", 7),
-    ("monat", 30),
-    ("monate", 30),
-    ("monaten", 30),
-    ("month", 30),
-    ("months", 30),
-];
-const SIZE_UNITS: &[(&str, &str)] = &[
-    ("k", "k"),
-    ("kb", "k"),
-    ("m", "M"),
-    ("mb", "M"),
-    ("g", "G"),
-    ("gb", "G"),
-];
+const MIN_WORD: usize = 2;
+const SIMILAR_WORD: f32 = 0.5;
+const MIN_TYPO: usize = 4;
 
-#[derive(Debug, Default, PartialEq)]
-pub struct Slots {
-    pub archives: Vec<String>,
-    pub files: Vec<String>,
-    pub paths: Vec<String>,
-    pub quotes: Vec<String>,
-    pub urls: Vec<String>,
-    pub days: Option<u32>,
-    pub size: Option<String>,
-}
-
-#[derive(Debug, PartialEq)]
-pub struct Query {
-    pub stems: Vec<String>,
-    pub features: Vec<String>,
-    pub slots: Slots,
-}
-
-impl Query {
-    /// Returns stems and features together, the token list the classifier works on.
-    pub fn tokens(&self) -> Vec<String> {
-        self.stems.iter().chain(&self.features).cloned().collect()
-    }
+pub struct Question {
+    pub native: Vec<String>,
+    pub english: Vec<String>,
+    pub concepts: Vec<Vec<String>>,
 }
 
 pub struct Parser {
     stopwords: HashSet<String>,
+    translations: Vec<(String, Vec<String>)>,
 }
 
 impl Parser {
-    /// Creates a parser; the stopwords are stemmed like every other word.
-    pub fn new(stopwords: &[String]) -> Self {
+    /// Stems the stopwords and both sides of the translations (German word to English words).
+    pub fn new(stopwords: &[String], translations: &[(String, Vec<String>)]) -> Self {
         Parser {
             stopwords: stopwords
                 .iter()
-                .map(|word| Self::stem(&word.to_lowercase()))
+                .map(|word| Self::stem(&Self::normalize(word)))
+                .collect(),
+            translations: translations
+                .iter()
+                .map(|(word, english)| {
+                    (
+                        Self::stem(&Self::normalize(word)),
+                        english
+                            .iter()
+                            .map(|word| Self::stem(&Self::normalize(word)))
+                            .collect(),
+                    )
+                })
                 .collect(),
         }
     }
 
-    /// Splits the input into words, keeping quoted parts together, and sorts every word into a
-    /// slot (archive name, file name, path, quote, URL, number with unit) or the stem list.
-    /// Format, selection and target words and the filled slots become features (`fmt:zip`,
-    /// `sel`, `target`, `dur`, `size`, `quote`, `url`).
-    pub fn parse(&self, input: &str) -> Query {
-        let mut slots = Slots::default();
-        let mut words: Vec<String> = Vec::new();
-        let mut formats: Vec<&str> = Vec::new();
+    /// Tokens of a question: quoted text, paths, `~` names and URLs are skipped, the rest
+    /// becomes the native stems without stopwords. The English tokens are the native stems
+    /// plus, for every stem that matches a translation exactly or as a typo (see `similar`),
+    /// its English stems. Each native stem with its translations forms one concept.
+    pub fn question(&self, input: &str) -> Question {
+        let mut words = String::new();
+        for (piece, quoted) in Self::split(input) {
+            let lower = piece.to_lowercase();
+            let skipped = quoted
+                || piece.contains('/')
+                || piece.starts_with('~')
+                || lower.starts_with("http:")
+                || lower.starts_with("https:");
+            if !skipped {
+                words.push_str(&piece);
+                words.push(' ');
+            }
+        }
+        let native = self.text(&words);
+        let mut english = native.clone();
+        let mut concepts = Vec::new();
+        for token in &native {
+            let mut concept = vec![token.clone()];
+            let exact = self.translations.iter().find(|(word, _)| word == token);
+            let close = || {
+                self.translations
+                    .iter()
+                    .find(|(word, _)| similar(word, token))
+            };
+            if let Some((_, words)) = exact.or_else(close) {
+                for word in words {
+                    if !english.contains(word) {
+                        english.push(word.clone());
+                    }
+                    concept.push(word.clone());
+                }
+            }
+            if !concepts.contains(&concept) {
+                concepts.push(concept);
+            }
+        }
+        Question {
+            native,
+            english,
+            concepts,
+        }
+    }
 
-        let pieces = Self::split(input);
-        let mut index = 0;
-        while index < pieces.len() {
-            let (piece, quoted) = &pieces[index];
-            index += 1;
-            if *quoted {
-                slots.quotes.push(piece.clone());
-                continue;
-            }
-            let token = piece.trim_matches(|c: char| ",;:!?()".contains(c));
-            let lower = token.to_lowercase();
-            if lower.starts_with("http://") || lower.starts_with("https://") {
-                slots.urls.push(token.to_string());
-                continue;
-            }
-            if let Some((format, named)) = Self::archive_format(&lower) {
-                formats.push(format);
-                if named {
-                    slots.archives.push(token.to_string());
-                }
-                continue;
-            }
-            if token.contains('/')
-                || token.starts_with('~')
-                || (token.starts_with('.') && token.len() > 1)
-            {
-                slots.paths.push(token.to_string());
-                continue;
-            }
-            if Self::is_file_name(token) {
-                slots.files.push(token.to_string());
-                continue;
-            }
-            if let Some((number, unit)) = Self::number(&lower) {
-                let unit = if unit.is_empty() {
-                    pieces
-                        .get(index)
-                        .map(|(next, _)| {
-                            next.trim_matches(|c: char| ",;:!?()".contains(c))
-                                .to_lowercase()
-                        })
-                        .unwrap_or_default()
-                } else {
-                    unit
-                };
-                let skip = usize::from(!lower.ends_with(&unit));
-                if let Some(factor) = DAY_UNITS
-                    .iter()
-                    .find(|(name, _)| *name == unit)
-                    .map(|(_, factor)| *factor)
-                {
-                    slots.days = Some(number * factor);
-                    index += skip;
-                    continue;
-                }
-                if let Some(letter) = SIZE_UNITS
-                    .iter()
-                    .find(|(name, _)| *name == unit)
-                    .map(|(_, letter)| *letter)
-                {
-                    slots.size = Some(format!("{number}{letter}"));
-                    index += skip;
-                    continue;
-                }
-            }
-            words.push(lower);
-        }
-
-        let mut features: Vec<String> = Vec::new();
-        let mut stems: Vec<String> = Vec::new();
-        for word in &words {
-            for part in word
-                .split(|c: char| !c.is_alphanumeric())
-                .filter(|part| part.chars().count() >= 2)
-            {
-                if let Some((_, format)) = FORMAT_WORDS.iter().find(|(name, _)| *name == part) {
-                    formats.push(format);
-                }
-                let stem = Self::stem(part);
-                if SELECTION_WORDS
-                    .iter()
-                    .any(|selection| stem == Self::stem(selection))
-                {
-                    features.push("sel".into());
-                }
-                if TARGET_WORDS.iter().any(|target| stem == Self::stem(target)) {
-                    features.push("target".into());
-                }
-                if !self.stopwords.contains(&stem) {
-                    stems.push(stem);
-                }
-            }
-        }
-        if formats.contains(&"tar") {
-            formats.retain(|format| *format != "gz");
-        }
-        features.extend(formats.iter().map(|format| format!("fmt:{format}")));
-        if slots.paths.len() >= 2 {
-            features.push("target".into());
-        }
-        let flags = [
-            (slots.days.is_some(), "dur"),
-            (slots.size.is_some(), "size"),
-            (!slots.quotes.is_empty(), "quote"),
-            (!slots.urls.is_empty(), "url"),
-        ];
-        features.extend(
-            flags
-                .iter()
-                .filter(|(set, _)| *set)
-                .map(|(_, name)| name.to_string()),
-        );
-        features.sort();
-        features.dedup();
-        Query {
-            stems,
-            features,
-            slots,
-        }
+    /// Tokens of a text: lowercase words of at least two characters (letters and digits, not
+    /// only digits), stemmed, without stopwords.
+    pub fn text(&self, text: &str) -> Vec<String> {
+        Self::normalize(text)
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| {
+                word.chars().count() >= MIN_WORD && !word.chars().all(|c| c.is_ascii_digit())
+            })
+            .map(Self::stem)
+            .filter(|stem| !self.stopwords.contains(stem))
+            .collect()
     }
 
     /// Lowercase word to stem: a trailing `ies` becomes `y`; otherwise the first matching suffix
@@ -265,6 +121,16 @@ impl Parser {
             break;
         }
         chars.into_iter().collect()
+    }
+
+    /// Lowercases the text, writes `ß` as `ss` and drops the dots of `ä`, `ö` and `ü`, so
+    /// words typed without umlauts still match.
+    fn normalize(text: &str) -> String {
+        text.to_lowercase()
+            .replace('ß', "ss")
+            .replace('ä', "a")
+            .replace('ö', "o")
+            .replace('ü', "u")
     }
 
     /// Splits at whitespace; text in double or single quotes stays one piece and is marked as
@@ -294,41 +160,58 @@ impl Parser {
         }
         pieces
     }
+}
 
-    /// Returns the archive format when the lowercase token is or ends with a known archive
-    /// extension (`backup.tar.gz`, `.zip`, `tar.gz`, `zip`), and whether the token names a file,
-    /// meaning there is a name before the extension.
-    fn archive_format(token: &str) -> Option<(&'static str, bool)> {
-        ARCHIVE_EXTENSIONS.iter().find_map(|(extension, format)| {
-            let rest = token.strip_suffix(extension)?;
-            let name = rest.strip_suffix('.');
-            match (rest.is_empty(), name) {
-                (true, _) => Some((*format, false)),
-                (false, Some(name)) => Some((*format, !name.is_empty())),
-                _ => None,
-            }
-        })
+/// Checks whether two words are the same or one is a typo of the other: one edit (insert,
+/// delete, replace or swap of neighbours) apart when both have at least four characters, or a
+/// trigram Jaccard similarity of at least 0.5.
+pub fn similar(a: &str, b: &str) -> bool {
+    a == b
+        || (a.chars().count() >= MIN_TYPO && b.chars().count() >= MIN_TYPO && distance(a, b) <= 1)
+        || similarity(a, b) >= SIMILAR_WORD
+}
+
+/// Optimal string alignment distance: inserts, deletes, replacements and swaps of neighbours.
+fn distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut rows = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for (i, row) in rows.iter_mut().enumerate() {
+        row[0] = i;
     }
-
-    /// True for `name.ext` with a name and an extension of at least two letters.
-    fn is_file_name(token: &str) -> bool {
-        match token.rsplit_once('.') {
-            Some((name, extension)) => {
-                !name.is_empty()
-                    && extension.chars().count() >= 2
-                    && extension.chars().all(|c| c.is_ascii_alphanumeric())
-                    && extension.chars().any(|c| c.is_ascii_alphabetic())
+    for (j, cell) in rows[0].iter_mut().enumerate() {
+        *cell = j;
+    }
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut best = (rows[i - 1][j] + 1)
+                .min(rows[i][j - 1] + 1)
+                .min(rows[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                best = best.min(rows[i - 2][j - 2] + 1);
             }
-            None => false,
+            rows[i][j] = best;
         }
     }
+    rows[a.len()][b.len()]
+}
 
-    /// Splits a token like `30`, `100mb` or `2g` into the number and the unit after it.
-    fn number(token: &str) -> Option<(u32, String)> {
-        let digits: String = token.chars().take_while(char::is_ascii_digit).collect();
-        let number = digits.parse().ok()?;
-        Some((number, token[digits.len()..].to_string()))
+/// Jaccard similarity of the character trigrams of `^a$` and `^b$`.
+fn similarity(a: &str, b: &str) -> f32 {
+    let trigrams = |word: &str| -> HashSet<String> {
+        let chars: Vec<char> = format!("^{word}$").chars().collect();
+        chars
+            .windows(3)
+            .map(|window| window.iter().collect())
+            .collect()
+    };
+    let (a, b) = (trigrams(a), trigrams(b));
+    let union = a.union(&b).count();
+    if union == 0 {
+        return 0.0;
     }
+    a.intersection(&b).count() as f32 / union as f32
 }
 
 #[cfg(test)]
@@ -336,64 +219,54 @@ mod tests {
     use super::*;
 
     fn parser() -> Parser {
-        let stopwords: Vec<String> = ["aus", "einer", "die", "als", "the", "a", "from"]
+        let stopwords: Vec<String> = ["die", "von", "the", "of"]
             .iter()
             .map(|word| word.to_string())
             .collect();
-        Parser::new(&stopwords)
-    }
-
-    #[test]
-    fn reads_format_and_selection_from_the_example() {
-        let query = parser().parse("Bestimmte Verzeichnisse aus einer .zip extrahieren");
-        assert_eq!(query.features, ["fmt:zip", "sel"]);
-        assert_eq!(query.stems, ["bestimmt", "verzeichni", "extrahi"]);
-        assert!(query.slots.archives.is_empty());
-    }
-
-    #[test]
-    fn fills_slots() {
-        let query = parser().parse(
-            "entpacke backup.tar.gz nach ~/projekte und lösche \"*.tmp\" älter als 2 wochen",
-        );
-        assert_eq!(query.slots.archives, ["backup.tar.gz"]);
-        assert_eq!(query.slots.paths, ["~/projekte"]);
-        assert_eq!(query.slots.quotes, ["*.tmp"]);
-        assert_eq!(query.slots.days, Some(14));
-        assert!(query.features.contains(&"fmt:tar".to_string()));
-        assert!(!query.features.contains(&"fmt:gz".to_string()));
-        assert!(query.features.contains(&"target".to_string()));
-        assert!(query.features.contains(&"dur".to_string()));
-    }
-
-    #[test]
-    fn reads_sizes_urls_and_files() {
-        let query =
-            parser().parse("dateien größer als 100 mb, notes.txt und https://example.com/a.zip");
-        assert_eq!(query.slots.size.as_deref(), Some("100M"));
-        assert_eq!(query.slots.files, ["notes.txt"]);
-        assert_eq!(query.slots.urls, ["https://example.com/a.zip"]);
-        assert_eq!(
-            parser().parse("größer als 2g").slots.size.as_deref(),
-            Some("2G")
-        );
-        assert_eq!(parser().parse("älter als 30 tage").slots.days, Some(30));
-        assert_eq!(parser().parse("older than 30days").slots.days, Some(30));
-        assert_eq!(parser().parse("7z entpacken").features, ["fmt:7z"]);
+        let translations = vec![
+            ("sortieren".to_string(), vec!["sort".to_string()]),
+            ("datei".to_string(), vec!["file".to_string()]),
+        ];
+        Parser::new(&stopwords, &translations)
     }
 
     #[test]
     fn stems_meet_across_inflections() {
-        for (words, stem) in [
-            (&["datei", "dateien"][..], "datei"),
-            (&["verzeichnis", "verzeichnisse"][..], "verzeichni"),
-            (&["extrahieren", "extrahiere"][..], "extrahi"),
-            (&["directory", "directories"][..], "directory"),
-            (&["delete", "deleted", "deleting"][..], "delet"),
-        ] {
-            for word in words {
-                assert_eq!(Parser::stem(word), stem, "{word}");
-            }
-        }
+        assert_eq!(Parser::stem("sorted"), Parser::stem("sorting"));
+        assert_eq!(Parser::stem("dateien"), Parser::stem("datei"));
+        assert_eq!(Parser::stem("sortiert"), Parser::stem("sortieren"));
+        let parser = parser();
+        assert_eq!(parser.text("löschen"), parser.text("loschen"));
+        assert_eq!(Parser::stem("directories"), "directory");
+    }
+
+    #[test]
+    fn adds_translations_also_for_inflected_words() {
+        let question = parser().question("die Dateien sortiert");
+        assert_eq!(question.native, ["datei", "sorti"]);
+        assert!(question.english.contains(&"sor".to_string()));
+        assert!(question.english.contains(&"fil".to_string()));
+        assert_eq!(question.concepts[0], ["datei", "fil"]);
+    }
+
+    #[test]
+    fn skips_paths_quotes_and_urls() {
+        let question =
+            parser().question("sortieren /var/log \"zwei worte\" https://example.com ~/x");
+        assert_eq!(question.native, ["sorti"]);
+        assert_eq!(question.english, ["sorti", "sor"]);
+    }
+
+    #[test]
+    fn tells_typos_from_other_words() {
+        assert!(similar("datei", "datie"));
+        assert!(similar("extrahi", "extrachi"));
+        assert!(!similar("datei", "zeile"));
+        assert!(!similar("tar", "tr"));
+    }
+
+    #[test]
+    fn reads_option_tags_as_words() {
+        assert_eq!(parser().text("-f, --ignore-case"), ["ignor", "cas"]);
     }
 }
