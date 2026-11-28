@@ -1,22 +1,14 @@
 {
   "app": {
-    "description": "Findet Linux-Befehle nach dem, was du machen willst"
+    "description": "Findet den passenden Linux-Befehl zu dem, was du machen willst"
   },
   "usage": {
     "interactive": "",
-    "search": "<wörter...>",
-    "update": "--update [--full]",
-    "examples": "--add | --remove <nr> | --list | --edit"
+    "ask": "<frage...>"
   },
   "help": {
-    "limit": "Anzahl Befehle in der Ausgabe",
-    "command": "nur Einträge dieses Befehls",
-    "update": "Index aktualisieren",
-    "full": "mit --update: alles neu einlesen",
-    "add": "eigenes Beispiel hinzufügen",
-    "remove": "eigenes Beispiel entfernen",
-    "list": "eigene Beispiele auflisten",
-    "edit": "examples.txt im Editor öffnen",
+    "limit": "Anzahl Vorschläge, wenn die Frage nicht eindeutig ist",
+    "forget": "gelernte Auswahl löschen",
     "color": "auto, always, never",
     "lang": "auto, en, de",
     "help": "diese Hilfe",
@@ -24,80 +16,40 @@
   },
   "value": {
     "limit": "n",
-    "command": "name",
-    "remove": "nr",
     "color": "modus",
     "lang": "sprache"
   },
   "prompt": {
     "query": "Was willst du machen?",
-    "results": "Treffer",
-    "next": "Weiter"
+    "next": "Weiter",
+    "choose": "Was meinst du?"
   },
   "choice": {
-    "new_search": "Neue Suche",
+    "fits": "Passt, neue Frage",
+    "others": "Andere Vorschläge",
+    "new": "Neue Frage",
     "quit": "Beenden",
-    "save": "Als eigenes Beispiel speichern",
-    "back": "Zurück"
+    "none": "Nichts davon"
   },
-  "add": {
-    "command": "Befehl",
-    "line": "Zeile",
-    "description": "Beschreibung",
-    "tags": "Schlagwörter",
-    "not_installed": "{{name}} ist nicht installiert. Trotzdem speichern?",
-    "saved": "Beispiel gespeichert"
+  "answer": {
+    "unsure": "Nicht eindeutig. Das passt am ehesten:",
+    "unknown": "Das habe ich nicht verstanden.",
+    "hint": "Beschreib die Aufgabe, zum Beispiel „zip entpacken“ oder „alte Dateien löschen“.",
+    "missing": "{{tool}} ist nicht installiert",
+    "danger": "Achtung: verändert oder löscht Daten. Erst prüfen, dann ausführen."
   },
-  "remove": {
-    "done": "Beispiel entfernt",
-    "unknown": "Kein eigenes Beispiel mit dieser Nummer"
-  },
-  "list": {
-    "title": "Eigene Beispiele",
-    "empty": "Noch keine eigenen Beispiele"
-  },
-  "number": "Nr. {{id}}",
-  "result": {
-    "own": "Eigenes",
-    "example": "Beispiel",
-    "option": "Option",
-    "synopsis": "Aufruf",
-    "no_page": "Keine Manpage vorhanden"
-  },
-  "search": {
-    "none": "Nichts gefunden",
-    "terms": "gesucht: {{terms}}"
-  },
-  "hint": {
-    "stale": "Neue Befehle seit dem letzten Index. Mit how --update aktualisieren."
-  },
-  "warn": {
-    "danger": "Achtung: verändert oder löscht Daten"
-  },
-  "index": {
-    "first": "Noch kein Index vorhanden, er wird jetzt erstellt",
-    "invalid": "Index unlesbar, er wird neu erstellt",
-    "progress": "Befehle indexieren",
-    "done": "Index aktualisiert",
-    "report": "{{commands}} Befehle · {{man}} mit Manpage · {{changed}} neu gelesen · {{removed}} entfernt"
-  },
-  "issue": {
-    "unknown_key": "{{file}} Zeile {{line}}: unbekannter Schlüssel {{key}}",
-    "unparsable": "{{file}} Zeile {{line}}: nicht lesbar",
-    "incomplete": "{{file}} Zeile {{line}}: Nr. {{id}} ohne command oder line",
-    "duplicate": "{{file}} Zeile {{line}}: Nr. {{id}} doppelt",
-    "config": "{{file}} Zeile {{line}}: ungültig, Standardwert gilt"
+  "history": {
+    "forgotten": "Gelernte Auswahl gelöscht",
+    "none": "Keine gelernte Auswahl vorhanden"
   },
   "error": {
     "unknown_flag": "Unbekannte Option: {{flag}}",
     "invalid_value": "Ungültiger Wert für {{flag}}: {{value}}",
     "missing_value": "Wert fehlt für {{flag}}",
-    "missing": "Fehlt: {{flags}}",
     "conflict": "Passen nicht zusammen: {{flags}}",
     "arguments": "Ungültige Argumente",
-    "data_dir": "Datenverzeichnis nicht gefunden",
-    "index_save": "Index konnte nicht gespeichert werden",
-    "examples": "examples.txt konnte nicht gelesen oder geschrieben werden",
-    "editor": "Editor konnte nicht gestartet werden: {{editor}}"
+    "data": "Aufgaben-Daten fehlerhaft: {{detail}}",
+    "storage": "Datenverzeichnis nicht verfügbar, ohne Lernen weiter",
+    "history": "Auswahl konnte nicht gespeichert oder gelöscht werden"
   }
 }

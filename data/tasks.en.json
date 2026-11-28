@@ -1,0 +1,424 @@
+{
+  "stopwords": [
+    "i",
+    "you",
+    "we",
+    "want",
+    "would",
+    "like",
+    "how",
+    "can",
+    "a",
+    "an",
+    "the",
+    "of",
+    "with",
+    "from",
+    "out",
+    "in",
+    "into",
+    "on",
+    "at",
+    "as",
+    "all",
+    "and",
+    "or",
+    "to",
+    "for",
+    "is",
+    "are",
+    "me",
+    "my",
+    "some",
+    "please",
+    "should",
+    "will",
+    "be",
+    "that",
+    "which",
+    "what",
+    "where",
+    "here",
+    "there",
+    "then",
+    "also"
+  ],
+  "placeholders": {
+    "archive": "archive",
+    "folder": "folder/subfolder",
+    "target": "target",
+    "path": ".",
+    "pattern": "*.log",
+    "days": "30",
+    "size": "100M",
+    "text": "text",
+    "source": "source",
+    "old": "old_name",
+    "new": "new_name",
+    "file": "file.txt",
+    "link": "link",
+    "user": "user",
+    "group": "group",
+    "name": "program",
+    "url": "https://example.com/file.zip"
+  },
+  "tasks": {
+    "zip.extract": {
+      "title": "Extract a ZIP archive",
+      "description": "Extracts all files from {archive} into the current directory.",
+      "phrases": [
+        "unzip a file",
+        "extract zip",
+        "extract a zip archive",
+        "unpack zip file",
+        "open zip archive",
+        "extract everything from a zip"
+      ]
+    },
+    "zip.extract.select": {
+      "title": "Extract specific directories from a ZIP archive",
+      "description": "Extracts only the contents of {folder} from {archive}. The quotes keep the shell from expanding the * itself.",
+      "phrases": [
+        "extract specific directories from a zip",
+        "extract a single folder from zip",
+        "unzip only one directory",
+        "extract certain files from a zip archive",
+        "extract subfolder from zip"
+      ]
+    },
+    "zip.extract.to": {
+      "title": "Extract a ZIP archive into another directory",
+      "description": "Extracts all files from {archive} into {target}.",
+      "phrases": [
+        "extract zip to another directory",
+        "unzip into a folder",
+        "extract zip to target directory",
+        "unzip into a target path"
+      ]
+    },
+    "zip.list": {
+      "title": "List the contents of a ZIP archive",
+      "description": "Lists all files in {archive} without extracting anything.",
+      "phrases": [
+        "list zip contents",
+        "show files in a zip",
+        "what is inside a zip archive",
+        "view zip without extracting",
+        "what is in the zip"
+      ]
+    },
+    "zip.create": {
+      "title": "Pack a directory into a ZIP archive",
+      "description": "Packs {folder} with all subdirectories into {archive}.",
+      "phrases": [
+        "zip a folder",
+        "create a zip archive",
+        "compress directory to zip",
+        "make a zip file from a folder",
+        "pack files into zip"
+      ]
+    },
+    "tar.extract": {
+      "title": "Extract a tar archive",
+      "description": "Extracts {archive} into the current directory. tar detects the compression (gz, xz, bz2) by itself.",
+      "phrases": [
+        "extract tar",
+        "untar a file",
+        "extract tar.gz",
+        "unpack tgz",
+        "extract tarball"
+      ]
+    },
+    "tar.extract.to": {
+      "title": "Extract a tar archive into another directory",
+      "description": "Extracts {archive} into {target}. The target directory must already exist.",
+      "phrases": [
+        "extract tar to directory",
+        "untar into folder",
+        "extract tar.gz to another path",
+        "extract tarball into another folder"
+      ]
+    },
+    "tar.create": {
+      "title": "Pack a directory into a tar.gz archive",
+      "description": "Packs {folder} with gzip compression into {archive}.",
+      "phrases": [
+        "create tar.gz",
+        "tar a directory",
+        "make a tarball",
+        "compress folder to tar.gz"
+      ]
+    },
+    "tar.list": {
+      "title": "List the contents of a tar archive",
+      "description": "Lists all files in {archive} without extracting anything.",
+      "phrases": [
+        "list tar contents",
+        "show files in tar.gz",
+        "view tarball contents"
+      ]
+    },
+    "gz.extract": {
+      "title": "Decompress a gz file",
+      "description": "Decompresses {archive} and replaces it with the decompressed file.",
+      "phrases": [
+        "decompress gz file",
+        "gunzip a file",
+        "extract gz"
+      ]
+    },
+    "7z.extract": {
+      "title": "Extract a 7z archive",
+      "description": "Extracts {archive} with all subdirectories into the current directory.",
+      "phrases": [
+        "extract 7z",
+        "unpack 7zip archive",
+        "open 7z file"
+      ]
+    },
+    "find.name": {
+      "title": "Find files by name",
+      "description": "Searches {path} and all subdirectories for files whose name matches {pattern}.",
+      "phrases": [
+        "find a file",
+        "search file by name",
+        "where is the file",
+        "find all log files",
+        "find files with extension"
+      ]
+    },
+    "find.older.delete": {
+      "title": "Delete files older than N days",
+      "description": "Deletes all files in {path} and its subdirectories that were last modified more than {days} days ago. Test without -delete first.",
+      "phrases": [
+        "delete files older than 30 days",
+        "remove old files",
+        "delete old logs",
+        "clean up files older than a week"
+      ]
+    },
+    "find.older.list": {
+      "title": "Find files older than N days",
+      "description": "Lists all files in {path} and its subdirectories that were last modified more than {days} days ago.",
+      "phrases": [
+        "find files older than 30 days",
+        "list old files",
+        "show files not modified for days"
+      ]
+    },
+    "find.newer": {
+      "title": "Find recently modified files",
+      "description": "Lists all files in {path} and its subdirectories that were modified within the last {days} days.",
+      "phrases": [
+        "find recently modified files",
+        "files changed in the last days",
+        "find new files",
+        "what changed today"
+      ]
+    },
+    "find.large": {
+      "title": "Find large files",
+      "description": "Lists all files in {path} and its subdirectories larger than {size} (k, M, G).",
+      "phrases": [
+        "find large files",
+        "files bigger than 100mb",
+        "find huge files"
+      ]
+    },
+    "grep.text": {
+      "title": "Search for text in files",
+      "description": "Searches all files in {path} and its subdirectories for {text} and shows file and line number.",
+      "phrases": [
+        "search text in files",
+        "which file contains a word",
+        "grep for a string",
+        "find text inside files",
+        "which file contains this text"
+      ]
+    },
+    "copy.dir": {
+      "title": "Copy a directory",
+      "description": "Copies {folder} with all subdirectories to {target}.",
+      "phrases": [
+        "copy a folder",
+        "copy directory",
+        "copy files recursively",
+        "duplicate a directory"
+      ]
+    },
+    "move": {
+      "title": "Move a file or directory",
+      "description": "Moves {source} to {target}. An existing file with the same name is overwritten.",
+      "phrases": [
+        "move a file",
+        "move folder",
+        "move files to another directory"
+      ]
+    },
+    "rename": {
+      "title": "Rename a file",
+      "description": "Renames {old} to {new}.",
+      "phrases": [
+        "rename a file",
+        "rename folder",
+        "change file name"
+      ]
+    },
+    "delete.file": {
+      "title": "Delete a file",
+      "description": "Deletes {file} permanently, without trash.",
+      "phrases": [
+        "delete a file",
+        "remove file",
+        "delete a file permanently",
+        "get rid of a file"
+      ]
+    },
+    "delete.dir": {
+      "title": "Delete a directory with its contents",
+      "description": "Deletes {folder} with all files and subdirectories permanently, without trash.",
+      "phrases": [
+        "delete a folder",
+        "remove directory with contents",
+        "delete directory recursively"
+      ]
+    },
+    "mkdir": {
+      "title": "Create a directory",
+      "description": "Creates {folder}, including missing parent directories.",
+      "phrases": [
+        "create a folder",
+        "make directory",
+        "create nested directories"
+      ]
+    },
+    "symlink": {
+      "title": "Create a symbolic link",
+      "description": "Creates {link} as a link to {source}.",
+      "phrases": [
+        "create a symlink",
+        "make a symbolic link",
+        "link a folder"
+      ]
+    },
+    "chmod.exec": {
+      "title": "Make a file executable",
+      "description": "Allows {file} to be executed, for example a script.",
+      "phrases": [
+        "make file executable",
+        "make script executable",
+        "add execute permission"
+      ]
+    },
+    "chown.recursive": {
+      "title": "Change the owner of a directory",
+      "description": "Sets owner {user} and group {group} for {folder} and everything inside. Usually requires sudo.",
+      "phrases": [
+        "change owner",
+        "change ownership of a folder",
+        "give folder to user"
+      ]
+    },
+    "disk.free": {
+      "title": "Show free disk space",
+      "description": "Shows size, used and free space of every mounted filesystem in readable units.",
+      "phrases": [
+        "show free disk space",
+        "how much space is left",
+        "disk full",
+        "check disk usage of drives",
+        "how much space is free"
+      ]
+    },
+    "dir.size": {
+      "title": "Show the size of a directory",
+      "description": "Shows the total size of {folder} in readable units.",
+      "phrases": [
+        "show folder size",
+        "how big is a directory",
+        "directory size"
+      ]
+    },
+    "dir.largest": {
+      "title": "Find the largest subdirectories",
+      "description": "Shows the size of each subdirectory of {path}, sorted, the largest last.",
+      "phrases": [
+        "which folder uses most space",
+        "find largest directories",
+        "what is eating my disk space"
+      ]
+    },
+    "process.find": {
+      "title": "Find a running process",
+      "description": "Shows process ID and command line of all running processes whose name contains {name}.",
+      "phrases": [
+        "is the program running",
+        "find a process",
+        "get process id"
+      ]
+    },
+    "process.kill": {
+      "title": "Stop a process",
+      "description": "Stops all processes whose name contains {name}. Unsaved data is lost.",
+      "phrases": [
+        "kill a process",
+        "stop a program",
+        "kill frozen application"
+      ]
+    },
+    "ports.listen": {
+      "title": "Show listening ports",
+      "description": "Lists all TCP and UDP ports a program listens on. With sudo the program names are shown too.",
+      "phrases": [
+        "show open ports",
+        "which ports are listening",
+        "what is listening on a port"
+      ]
+    },
+    "ip.show": {
+      "title": "Show IP addresses",
+      "description": "Shows all network interfaces with their IP addresses.",
+      "phrases": [
+        "show ip address",
+        "what is my ip",
+        "list network interfaces"
+      ]
+    },
+    "download": {
+      "title": "Download a file",
+      "description": "Downloads {url} and saves the file under its name in the current directory.",
+      "phrases": [
+        "download a file",
+        "download from url",
+        "fetch a file from the internet"
+      ]
+    },
+    "tail.follow": {
+      "title": "Follow a file live",
+      "description": "Shows the end of {file} and new lines as they are added. Stop with Ctrl+C.",
+      "phrases": [
+        "follow a log file",
+        "watch log live",
+        "tail a file"
+      ]
+    },
+    "count.lines": {
+      "title": "Count the lines of a file",
+      "description": "Counts the lines in {file}.",
+      "phrases": [
+        "count lines",
+        "how many lines in a file",
+        "number of lines"
+      ]
+    },
+    "replace.text": {
+      "title": "Replace text in a file",
+      "description": "Replaces every occurrence of {old} with {new} in {file} and overwrites the file directly.",
+      "phrases": [
+        "replace text in a file",
+        "search and replace in file",
+        "substitute a word in a file"
+      ]
+    }
+  }
+}

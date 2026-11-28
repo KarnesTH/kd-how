@@ -1,0 +1,477 @@
+{
+  "stopwords": [
+    "ich",
+    "du",
+    "man",
+    "wir",
+    "will",
+    "möchte",
+    "würde",
+    "wie",
+    "kann",
+    "einen",
+    "eine",
+    "ein",
+    "einer",
+    "eines",
+    "einem",
+    "der",
+    "die",
+    "das",
+    "den",
+    "dem",
+    "des",
+    "mit",
+    "von",
+    "aus",
+    "in",
+    "im",
+    "auf",
+    "an",
+    "am",
+    "als",
+    "alle",
+    "allen",
+    "und",
+    "oder",
+    "zu",
+    "zum",
+    "zur",
+    "für",
+    "ist",
+    "sind",
+    "mir",
+    "mich",
+    "mein",
+    "meine",
+    "meinen",
+    "etwas",
+    "bitte",
+    "soll",
+    "sollen",
+    "wird",
+    "werden",
+    "dass",
+    "welche",
+    "welcher",
+    "welches",
+    "was",
+    "wo",
+    "hier",
+    "da",
+    "dann",
+    "auch",
+    "noch",
+    "so"
+  ],
+  "placeholders": {
+    "archive": "archiv",
+    "folder": "ordner/unterordner",
+    "target": "zielordner",
+    "path": ".",
+    "pattern": "*.log",
+    "days": "30",
+    "size": "100M",
+    "text": "suchtext",
+    "source": "quelle",
+    "old": "alter_name",
+    "new": "neuer_name",
+    "file": "datei.txt",
+    "link": "verknuepfung",
+    "user": "benutzer",
+    "group": "gruppe",
+    "name": "programm",
+    "url": "https://example.com/datei.zip"
+  },
+  "tasks": {
+    "zip.extract": {
+      "title": "ZIP-Archiv entpacken",
+      "description": "Entpackt alle Dateien aus {archive} in das aktuelle Verzeichnis.",
+      "phrases": [
+        "zip entpacken",
+        "zip datei entpacken",
+        "zip archiv extrahieren",
+        "zip auspacken",
+        "zip öffnen",
+        "inhalt einer zip datei entpacken",
+        "alles aus der zip holen",
+        "zip archiv auspacken"
+      ]
+    },
+    "zip.extract.select": {
+      "title": "Bestimmte Verzeichnisse aus einem ZIP-Archiv entpacken",
+      "description": "Entpackt aus {archive} nur den Inhalt von {folder}. Die Anführungszeichen verhindern, dass die Shell das * selbst auflöst.",
+      "phrases": [
+        "bestimmte verzeichnisse aus einer zip extrahieren",
+        "einzelnen ordner aus zip entpacken",
+        "nur einen ordner aus dem zip archiv holen",
+        "bestimmten ordner aus zip extrahieren",
+        "unterordner aus zip entpacken",
+        "nur bestimmte dateien aus zip entpacken",
+        "ausgewählte verzeichnisse aus zip auspacken"
+      ]
+    },
+    "zip.extract.to": {
+      "title": "ZIP-Archiv in ein anderes Verzeichnis entpacken",
+      "description": "Entpackt alle Dateien aus {archive} nach {target}.",
+      "phrases": [
+        "zip in einen anderen ordner entpacken",
+        "zip nach verzeichnis entpacken",
+        "zip in zielordner extrahieren",
+        "zip archiv in zielverzeichnis entpacken",
+        "zip woanders hin entpacken"
+      ]
+    },
+    "zip.list": {
+      "title": "Inhalt eines ZIP-Archivs anzeigen",
+      "description": "Zeigt alle Dateien in {archive} an, ohne etwas zu entpacken.",
+      "phrases": [
+        "inhalt einer zip anzeigen",
+        "was ist in der zip datei",
+        "zip inhalt auflisten",
+        "dateien im zip archiv anzeigen",
+        "in zip reinschauen ohne entpacken",
+        "was ist in der zip drin",
+        "zip inhalt",
+        "welche dateien sind in der zip"
+      ]
+    },
+    "zip.create": {
+      "title": "Verzeichnis als ZIP-Archiv packen",
+      "description": "Packt {folder} mit allen Unterordnern in {archive}.",
+      "phrases": [
+        "ordner als zip packen",
+        "verzeichnis zippen",
+        "zip archiv erstellen",
+        "ordner komprimieren zip",
+        "verzeichnisse komprimieren",
+        "zip datei aus ordner machen",
+        "dateien in zip packen"
+      ]
+    },
+    "tar.extract": {
+      "title": "tar-Archiv entpacken",
+      "description": "Entpackt {archive} in das aktuelle Verzeichnis. tar erkennt die Kompression (gz, xz, bz2) selbst.",
+      "phrases": [
+        "tar entpacken",
+        "tar.gz entpacken",
+        "tgz extrahieren",
+        "tar archiv auspacken",
+        "tar.xz entpacken",
+        "tarball entpacken"
+      ]
+    },
+    "tar.extract.to": {
+      "title": "tar-Archiv in ein anderes Verzeichnis entpacken",
+      "description": "Entpackt {archive} nach {target}. Das Zielverzeichnis muss bereits existieren.",
+      "phrases": [
+        "tar in ordner entpacken",
+        "tar.gz in anderes verzeichnis entpacken",
+        "tar nach zielordner extrahieren",
+        "tar in zielordner entpacken",
+        "tar archiv in ein anderes verzeichnis auspacken",
+        "tar.gz woanders hin entpacken"
+      ]
+    },
+    "tar.create": {
+      "title": "Verzeichnis als tar.gz packen",
+      "description": "Packt {folder} mit gzip-Kompression in {archive}.",
+      "phrases": [
+        "tar.gz erstellen",
+        "ordner als tar packen",
+        "verzeichnis tarren",
+        "tar archiv erstellen",
+        "ordner komprimieren tar"
+      ]
+    },
+    "tar.list": {
+      "title": "Inhalt eines tar-Archivs anzeigen",
+      "description": "Zeigt alle Dateien in {archive} an, ohne etwas zu entpacken.",
+      "phrases": [
+        "inhalt von tar anzeigen",
+        "was ist im tar.gz",
+        "tar inhalt auflisten"
+      ]
+    },
+    "gz.extract": {
+      "title": "gz-Datei entpacken",
+      "description": "Entpackt {archive} und ersetzt sie durch die entpackte Datei.",
+      "phrases": [
+        "gz datei entpacken",
+        "gz dekomprimieren",
+        "gzip datei entpacken"
+      ]
+    },
+    "7z.extract": {
+      "title": "7z-Archiv entpacken",
+      "description": "Entpackt {archive} mit allen Unterordnern in das aktuelle Verzeichnis.",
+      "phrases": [
+        "7z entpacken",
+        "7zip archiv extrahieren",
+        "7z datei auspacken"
+      ]
+    },
+    "find.name": {
+      "title": "Dateien nach Namen suchen",
+      "description": "Sucht in {path} und allen Unterordnern nach Dateien, deren Name auf {pattern} passt.",
+      "phrases": [
+        "datei suchen",
+        "datei nach namen finden",
+        "wo liegt die datei",
+        "alle log dateien finden",
+        "dateien mit endung suchen",
+        "datei finden"
+      ]
+    },
+    "find.older.delete": {
+      "title": "Dateien löschen, die älter als N Tage sind",
+      "description": "Löscht in {path} und allen Unterordnern alle Dateien, die vor mehr als {days} Tagen zuletzt geändert wurden. Vorher ohne -delete testen.",
+      "phrases": [
+        "dateien älter als 30 tage löschen",
+        "alte dateien löschen",
+        "dateien die älter sind als eine woche entfernen",
+        "alte logs löschen",
+        "alles löschen was älter als tage ist"
+      ]
+    },
+    "find.older.list": {
+      "title": "Dateien finden, die älter als N Tage sind",
+      "description": "Listet in {path} und allen Unterordnern alle Dateien auf, die vor mehr als {days} Tagen zuletzt geändert wurden.",
+      "phrases": [
+        "dateien älter als 30 tage finden",
+        "alte dateien anzeigen",
+        "dateien suchen die lange nicht geändert wurden",
+        "welche dateien sind älter als eine woche"
+      ]
+    },
+    "find.newer": {
+      "title": "Kürzlich geänderte Dateien finden",
+      "description": "Listet in {path} und allen Unterordnern alle Dateien auf, die in den letzten {days} Tagen geändert wurden.",
+      "phrases": [
+        "zuletzt geänderte dateien finden",
+        "dateien der letzten tage anzeigen",
+        "neue dateien suchen",
+        "was wurde heute geändert",
+        "dateien jünger als 2 tage"
+      ]
+    },
+    "find.large": {
+      "title": "Große Dateien finden",
+      "description": "Listet in {path} und allen Unterordnern alle Dateien auf, die größer als {size} sind (k, M, G).",
+      "phrases": [
+        "große dateien finden",
+        "dateien größer als 100 mb suchen",
+        "was belegt so viel platz dateien",
+        "riesige dateien anzeigen"
+      ]
+    },
+    "grep.text": {
+      "title": "Text in Dateien suchen",
+      "description": "Durchsucht alle Dateien in {path} und den Unterordnern nach {text} und zeigt Datei und Zeilennummer.",
+      "phrases": [
+        "text in dateien suchen",
+        "welche datei enthält das wort",
+        "nach einem begriff in allen dateien suchen",
+        "inhalt durchsuchen",
+        "string in dateien finden",
+        "in welcher datei steht das",
+        "datei die einen text enthält",
+        "wo steht das wort",
+        "nach todo in dateien suchen"
+      ]
+    },
+    "copy.dir": {
+      "title": "Verzeichnis kopieren",
+      "description": "Kopiert {folder} mit allen Unterordnern nach {target}.",
+      "phrases": [
+        "ordner kopieren",
+        "verzeichnis kopieren",
+        "ordner mit inhalt kopieren",
+        "datei kopieren",
+        "ordner duplizieren"
+      ]
+    },
+    "move": {
+      "title": "Datei oder Verzeichnis verschieben",
+      "description": "Verschiebt {source} nach {target}. Eine vorhandene Datei mit gleichem Namen wird überschrieben.",
+      "phrases": [
+        "datei verschieben",
+        "ordner verschieben",
+        "dateien woanders hin verschieben"
+      ]
+    },
+    "rename": {
+      "title": "Datei umbenennen",
+      "description": "Benennt {old} in {new} um.",
+      "phrases": [
+        "datei umbenennen",
+        "ordner umbenennen",
+        "namen einer datei ändern"
+      ]
+    },
+    "delete.file": {
+      "title": "Datei löschen",
+      "description": "Löscht {file} endgültig, ohne Papierkorb.",
+      "phrases": [
+        "datei löschen",
+        "datei entfernen",
+        "eine datei wegmachen",
+        "datei endgültig löschen"
+      ]
+    },
+    "delete.dir": {
+      "title": "Verzeichnis mit Inhalt löschen",
+      "description": "Löscht {folder} mit allen Dateien und Unterordnern endgültig, ohne Papierkorb.",
+      "phrases": [
+        "ordner löschen",
+        "verzeichnis mit inhalt löschen",
+        "ordner komplett entfernen",
+        "verzeichnis löschen"
+      ]
+    },
+    "mkdir": {
+      "title": "Verzeichnis anlegen",
+      "description": "Legt {folder} an, fehlende übergeordnete Verzeichnisse gleich mit.",
+      "phrases": [
+        "ordner erstellen",
+        "verzeichnis anlegen",
+        "neuen ordner machen",
+        "unterordner erstellen"
+      ]
+    },
+    "symlink": {
+      "title": "Symbolische Verknüpfung anlegen",
+      "description": "Legt {link} als Verknüpfung auf {source} an.",
+      "phrases": [
+        "verknüpfung erstellen",
+        "symlink anlegen",
+        "link auf ordner erstellen"
+      ]
+    },
+    "chmod.exec": {
+      "title": "Datei ausführbar machen",
+      "description": "Erlaubt das Ausführen von {file}, zum Beispiel für ein Skript.",
+      "phrases": [
+        "datei ausführbar machen",
+        "skript ausführbar machen",
+        "ausführrechte setzen"
+      ]
+    },
+    "chown.recursive": {
+      "title": "Besitzer eines Verzeichnisses ändern",
+      "description": "Setzt Besitzer {user} und Gruppe {group} für {folder} und alles darin. Meist nur mit sudo möglich.",
+      "phrases": [
+        "besitzer ändern",
+        "eigentümer eines ordners ändern",
+        "rechte an benutzer übergeben",
+        "ordner einem benutzer zuweisen"
+      ]
+    },
+    "disk.free": {
+      "title": "Freien Speicherplatz anzeigen",
+      "description": "Zeigt für jedes eingehängte Dateisystem Größe, belegten und freien Platz in lesbaren Einheiten.",
+      "phrases": [
+        "freien speicherplatz anzeigen",
+        "wie viel platz ist noch auf der festplatte",
+        "festplatte voll",
+        "speicherplatz prüfen",
+        "wie viel platz ist frei",
+        "freier platz auf der platte",
+        "speicher voll"
+      ]
+    },
+    "dir.size": {
+      "title": "Größe eines Verzeichnisses anzeigen",
+      "description": "Zeigt die Gesamtgröße von {folder} in lesbaren Einheiten.",
+      "phrases": [
+        "ordnergröße anzeigen",
+        "wie groß ist der ordner",
+        "größe eines verzeichnisses"
+      ]
+    },
+    "dir.largest": {
+      "title": "Größte Unterordner finden",
+      "description": "Zeigt die Größe jedes Unterordners von {path}, sortiert, der größte steht unten.",
+      "phrases": [
+        "welcher ordner belegt am meisten platz",
+        "größte ordner finden",
+        "was frisst den speicherplatz"
+      ]
+    },
+    "process.find": {
+      "title": "Laufenden Prozess finden",
+      "description": "Zeigt Prozessnummer und Aufruf aller laufenden Prozesse, deren Name {name} enthält.",
+      "phrases": [
+        "läuft das programm",
+        "prozess finden",
+        "prozessnummer herausfinden",
+        "ist der prozess aktiv"
+      ]
+    },
+    "process.kill": {
+      "title": "Prozess beenden",
+      "description": "Beendet alle Prozesse, deren Name {name} enthält. Ungespeicherte Daten gehen verloren.",
+      "phrases": [
+        "prozess beenden",
+        "programm abschießen",
+        "hängendes programm killen",
+        "anwendung beenden"
+      ]
+    },
+    "ports.listen": {
+      "title": "Offene Ports anzeigen",
+      "description": "Listet alle TCP- und UDP-Ports, auf denen ein Programm lauscht. Mit sudo stehen auch die Programmnamen dabei.",
+      "phrases": [
+        "offene ports anzeigen",
+        "welche ports sind offen",
+        "welches programm lauscht auf port",
+        "ports prüfen"
+      ]
+    },
+    "ip.show": {
+      "title": "IP-Adressen anzeigen",
+      "description": "Zeigt alle Netzwerkschnittstellen mit ihren IP-Adressen.",
+      "phrases": [
+        "ip adresse anzeigen",
+        "meine ip herausfinden",
+        "netzwerkschnittstellen anzeigen"
+      ]
+    },
+    "download": {
+      "title": "Datei herunterladen",
+      "description": "Lädt {url} herunter und speichert die Datei unter ihrem Namen im aktuellen Verzeichnis.",
+      "phrases": [
+        "datei herunterladen",
+        "download aus dem internet",
+        "datei von url laden"
+      ]
+    },
+    "tail.follow": {
+      "title": "Datei live mitlesen",
+      "description": "Zeigt das Ende von {file} und neue Zeilen, sobald sie dazukommen. Beenden mit Strg+C.",
+      "phrases": [
+        "log live anzeigen",
+        "logdatei mitlesen",
+        "neue zeilen einer datei verfolgen"
+      ]
+    },
+    "count.lines": {
+      "title": "Zeilen einer Datei zählen",
+      "description": "Zählt die Zeilen in {file}.",
+      "phrases": [
+        "zeilen zählen",
+        "wie viele zeilen hat die datei",
+        "anzahl der zeilen"
+      ]
+    },
+    "replace.text": {
+      "title": "Text in einer Datei ersetzen",
+      "description": "Ersetzt in {file} jedes Vorkommen von {old} durch {new} und überschreibt die Datei direkt.",
+      "phrases": [
+        "text in datei ersetzen",
+        "wort in datei austauschen",
+        "suchen und ersetzen in datei"
+      ]
+    }
+  }
+}

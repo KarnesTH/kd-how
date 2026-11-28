@@ -1,0 +1,515 @@
+{
+  "tasks": [
+    {
+      "id": "zip.extract",
+      "ext": "zip",
+      "features": [
+        "fmt:zip"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "unzip",
+          "line": "unzip {archive}"
+        },
+        {
+          "tool": "bsdtar",
+          "line": "bsdtar -xf {archive}"
+        }
+      ]
+    },
+    {
+      "id": "zip.extract.select",
+      "ext": "zip",
+      "features": [
+        "fmt:zip",
+        "sel"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "unzip",
+          "line": "unzip {archive} \"{folder}/*\""
+        },
+        {
+          "tool": "bsdtar",
+          "line": "bsdtar -xf {archive} \"{folder}/*\""
+        }
+      ]
+    },
+    {
+      "id": "zip.extract.to",
+      "ext": "zip",
+      "features": [
+        "fmt:zip",
+        "target"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "unzip",
+          "line": "unzip {archive} -d {target}"
+        },
+        {
+          "tool": "bsdtar",
+          "line": "bsdtar -xf {archive} -C {target}"
+        }
+      ]
+    },
+    {
+      "id": "zip.list",
+      "ext": "zip",
+      "features": [
+        "fmt:zip"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "unzip",
+          "line": "unzip -l {archive}"
+        },
+        {
+          "tool": "bsdtar",
+          "line": "bsdtar -tf {archive}"
+        }
+      ]
+    },
+    {
+      "id": "zip.create",
+      "ext": "zip",
+      "features": [
+        "fmt:zip"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "zip",
+          "line": "zip -r {archive} {folder}"
+        }
+      ]
+    },
+    {
+      "id": "tar.extract",
+      "ext": "tar.gz",
+      "features": [
+        "fmt:tar"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "tar",
+          "line": "tar -xf {archive}"
+        },
+        {
+          "tool": "bsdtar",
+          "line": "bsdtar -xf {archive}"
+        }
+      ]
+    },
+    {
+      "id": "tar.extract.to",
+      "ext": "tar.gz",
+      "features": [
+        "fmt:tar",
+        "target"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "tar",
+          "line": "tar -xf {archive} -C {target}"
+        },
+        {
+          "tool": "bsdtar",
+          "line": "bsdtar -xf {archive} -C {target}"
+        }
+      ]
+    },
+    {
+      "id": "tar.create",
+      "ext": "tar.gz",
+      "features": [
+        "fmt:tar"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "tar",
+          "line": "tar -czf {archive} {folder}"
+        },
+        {
+          "tool": "bsdtar",
+          "line": "bsdtar -czf {archive} {folder}"
+        }
+      ]
+    },
+    {
+      "id": "tar.list",
+      "ext": "tar.gz",
+      "features": [
+        "fmt:tar"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "tar",
+          "line": "tar -tf {archive}"
+        },
+        {
+          "tool": "bsdtar",
+          "line": "bsdtar -tf {archive}"
+        }
+      ]
+    },
+    {
+      "id": "gz.extract",
+      "ext": "gz",
+      "features": [
+        "fmt:gz"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "gunzip",
+          "line": "gunzip {archive}"
+        },
+        {
+          "tool": "gzip",
+          "line": "gzip -d {archive}"
+        }
+      ]
+    },
+    {
+      "id": "7z.extract",
+      "ext": "7z",
+      "features": [
+        "fmt:7z"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "7z",
+          "line": "7z x {archive}"
+        },
+        {
+          "tool": "7za",
+          "line": "7za x {archive}"
+        },
+        {
+          "tool": "bsdtar",
+          "line": "bsdtar -xf {archive}"
+        }
+      ]
+    },
+    {
+      "id": "find.name",
+      "features": [
+        "quote"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "find",
+          "line": "find {path} -name \"{pattern}\""
+        }
+      ]
+    },
+    {
+      "id": "find.older.delete",
+      "features": [
+        "dur"
+      ],
+      "danger": true,
+      "commands": [
+        {
+          "tool": "find",
+          "line": "find {path} -type f -mtime +{days} -delete"
+        }
+      ]
+    },
+    {
+      "id": "find.older.list",
+      "features": [
+        "dur"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "find",
+          "line": "find {path} -type f -mtime +{days}"
+        }
+      ]
+    },
+    {
+      "id": "find.newer",
+      "features": [
+        "dur"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "find",
+          "line": "find {path} -type f -mtime -{days}"
+        }
+      ]
+    },
+    {
+      "id": "find.large",
+      "features": [
+        "size"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "find",
+          "line": "find {path} -type f -size +{size}"
+        }
+      ]
+    },
+    {
+      "id": "grep.text",
+      "features": [
+        "quote"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "grep",
+          "line": "grep -rn \"{text}\" {path}"
+        }
+      ]
+    },
+    {
+      "id": "copy.dir",
+      "features": [
+        "target"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "cp",
+          "line": "cp -r {folder} {target}"
+        }
+      ]
+    },
+    {
+      "id": "move",
+      "features": [
+        "target"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "mv",
+          "line": "mv {source} {target}"
+        }
+      ]
+    },
+    {
+      "id": "rename",
+      "features": [],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "mv",
+          "line": "mv {old} {new}"
+        }
+      ]
+    },
+    {
+      "id": "delete.file",
+      "features": [],
+      "danger": true,
+      "commands": [
+        {
+          "tool": "rm",
+          "line": "rm {file}"
+        }
+      ]
+    },
+    {
+      "id": "delete.dir",
+      "features": [],
+      "danger": true,
+      "commands": [
+        {
+          "tool": "rm",
+          "line": "rm -r {folder}"
+        }
+      ]
+    },
+    {
+      "id": "mkdir",
+      "features": [],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "mkdir",
+          "line": "mkdir -p {folder}"
+        }
+      ]
+    },
+    {
+      "id": "symlink",
+      "features": [],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "ln",
+          "line": "ln -s {source} {link}"
+        }
+      ]
+    },
+    {
+      "id": "chmod.exec",
+      "features": [],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "chmod",
+          "line": "chmod +x {file}"
+        }
+      ]
+    },
+    {
+      "id": "chown.recursive",
+      "features": [],
+      "danger": true,
+      "commands": [
+        {
+          "tool": "chown",
+          "line": "chown -R {user}:{group} {folder}"
+        }
+      ]
+    },
+    {
+      "id": "disk.free",
+      "features": [],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "df",
+          "line": "df -h"
+        }
+      ]
+    },
+    {
+      "id": "dir.size",
+      "features": [],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "du",
+          "line": "du -sh {folder}"
+        }
+      ]
+    },
+    {
+      "id": "dir.largest",
+      "features": [],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "du",
+          "line": "du -h --max-depth=1 {path} | sort -h"
+        }
+      ]
+    },
+    {
+      "id": "process.find",
+      "features": [],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "pgrep",
+          "line": "pgrep -a {name}"
+        }
+      ]
+    },
+    {
+      "id": "process.kill",
+      "features": [],
+      "danger": true,
+      "commands": [
+        {
+          "tool": "pkill",
+          "line": "pkill {name}"
+        }
+      ]
+    },
+    {
+      "id": "ports.listen",
+      "features": [],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "ss",
+          "line": "ss -tulpn"
+        }
+      ]
+    },
+    {
+      "id": "ip.show",
+      "features": [],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "ip",
+          "line": "ip address"
+        }
+      ]
+    },
+    {
+      "id": "download",
+      "features": [
+        "url"
+      ],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "curl",
+          "line": "curl -LO {url}"
+        },
+        {
+          "tool": "wget",
+          "line": "wget {url}"
+        }
+      ]
+    },
+    {
+      "id": "tail.follow",
+      "features": [],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "tail",
+          "line": "tail -f {file}"
+        }
+      ]
+    },
+    {
+      "id": "count.lines",
+      "features": [],
+      "danger": false,
+      "commands": [
+        {
+          "tool": "wc",
+          "line": "wc -l {file}"
+        }
+      ]
+    },
+    {
+      "id": "replace.text",
+      "features": [
+        "quote"
+      ],
+      "danger": true,
+      "commands": [
+        {
+          "tool": "sed",
+          "line": "sed -i 's/{old}/{new}/g' {file}"
+        }
+      ]
+    }
+  ]
+}
