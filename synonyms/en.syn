@@ -1,0 +1,31 @@
+[stopwords]
+i want how to do can a an the with from in into on all and or of for is are my me some only
+that which by at it should
+
+[terms]
+folder = directory dir
+unpack = extract
+decompress = extract uncompress
+uncompress = extract
+pack = archive compress
+delete = remove
+erase = remove delete
+older = old mtime
+newer = new mtime
+modified = mtime
+changed = mtime ctime
+days = mtime
+big = size large
+large = size
+permission = mode chmod
+owner = chown
+rename = move
+search = find
+show = display print list
+kill = terminate signal
+download = fetch retrieve
+disk = filesystem
+space = usage
+hidden = dot
+symlink = link symbolic
+replace = substitute
