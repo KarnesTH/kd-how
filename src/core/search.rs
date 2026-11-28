@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use crate::core::command::Source;
 use crate::core::danger::Danger;
 use crate::core::entry::EntryKind;
 use crate::core::examples::Example;
@@ -36,6 +37,7 @@ pub struct Hit {
 #[derive(Debug, PartialEq)]
 pub struct CommandResult {
     pub name: String,
+    pub documented: bool,
     pub summary: String,
     pub synopsis: Option<String>,
     pub hits: Vec<Hit>,
@@ -50,6 +52,7 @@ pub struct SearchResult {
 
 #[derive(Default)]
 struct Group {
+    documented: bool,
     summary: String,
     synopsis: Option<String>,
     scores: Vec<f32>,
@@ -75,10 +78,11 @@ impl<'a> Search<'a> {
     /// Normalizes the query, scores index entries and own examples with BM25, groups them by
     /// command and returns the best `limit` commands. With `only` just entries of that command
     /// are scored. A command scores its best entry plus 0.3 times the sum of its other entries,
-    /// plus 2.0 when a search term equals the stemmed command name. Each command carries its top
+    /// plus 2.0 when a word of the query itself (not a synonym) equals the stemmed command name.
+    /// Commands without man page only appear when a query word names them. Each command carries its top
     /// 3 non summary hits by score, and its first synopsis line when none of them is an example.
     pub fn run(&self, query: &str, limit: usize, only: Option<&str>) -> SearchResult {
-        let terms = self.terms(query);
+        let (terms, words) = self.terms(query);
         let own_terms: Vec<Vec<String>> = self
             .examples
             .iter()
@@ -125,6 +129,7 @@ impl<'a> Search<'a> {
                 EntryKind::Summary => (BOOST_SUMMARY, None),
             };
             let group = groups.entry(command.name.clone()).or_default();
+            group.documented = command.source == Source::Man;
             group.summary.clone_from(&command.summary);
             group.synopsis = command.synopsis.first().cloned();
             group.scores.push(score * boost);
@@ -160,6 +165,7 @@ impl<'a> Search<'a> {
                 continue;
             }
             let group = groups.entry(example.command.clone()).or_default();
+            group.documented = true;
             if let Some(command) = self.index.command(&example.command) {
                 group.summary.clone_from(&command.summary);
                 group.synopsis = command.synopsis.first().cloned();
@@ -174,11 +180,15 @@ impl<'a> Search<'a> {
             });
         }
 
-        let named: HashSet<&String> = terms.iter().collect();
+        let named: HashSet<&String> = words.iter().collect();
         let mut commands: Vec<CommandResult> = groups
             .into_iter()
             .map(|(name, mut group)| {
                 group.named = named.contains(&Tokenizer::stem(&name.to_lowercase()));
+                (name, group)
+            })
+            .filter(|(_, group)| group.documented || group.named)
+            .map(|(name, mut group)| {
                 group.scores.sort_by(|a, b| b.total_cmp(a));
                 let best = group.scores.first().copied().unwrap_or(0.0);
                 let others: f32 = group.scores.iter().skip(1).sum();
@@ -189,6 +199,7 @@ impl<'a> Search<'a> {
                 let has_example = group.hits.iter().any(|hit| hit.kind != HitKind::Option);
                 CommandResult {
                     name,
+                    documented: group.documented,
                     summary: group.summary,
                     synopsis: if has_example { None } else { group.synopsis },
                     hits: group.hits,
@@ -207,8 +218,10 @@ impl<'a> Search<'a> {
 
     /// Tokenizes the query, drops stopwords unless the word is the name of an indexed command,
     /// adds the synonym expansions of every remaining term and removes duplicates in order.
-    fn terms(&self, query: &str) -> Vec<String> {
+    /// Returns all terms and, separately, the stems of the query words themselves.
+    fn terms(&self, query: &str) -> (Vec<String>, Vec<String>) {
         let mut terms: Vec<String> = Vec::new();
+        let mut words: Vec<String> = Vec::new();
         for word in query
             .to_lowercase()
             .split(|c: char| !c.is_alphanumeric())
@@ -224,8 +237,9 @@ impl<'a> Search<'a> {
                     terms.push(term.clone());
                 }
             }
+            words.push(stem);
         }
-        terms
+        (terms, words)
     }
 
     /// Inverse document frequency `ln(1 + (n - df + 0.5) / (df + 0.5))`.
@@ -242,7 +256,7 @@ impl<'a> Search<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::command::{Command, Source};
+    use crate::core::command::Command;
     use crate::core::entry::Entry;
     use std::path::PathBuf;
 
@@ -327,6 +341,42 @@ mod tests {
         assert!(texts.contains(&"-mtime n") && texts.contains(&"-delete"));
         assert!(find.hits.iter().any(|hit| hit.dangerous));
         assert!(!result.terms.contains(&"als".to_string()));
+    }
+
+    #[test]
+    fn synonyms_do_not_give_the_name_bonus() {
+        let (index, synonyms) = (index(), Synonyms::shipped());
+        let mut commands = index.commands.clone();
+        commands.push(Command {
+            name: "dir".into(),
+            source: Source::NameOnly,
+            summary: String::new(),
+            synopsis: Vec::new(),
+            ..commands[0].clone()
+        });
+        let mut entries = index.entries.clone();
+        entries.push(Entry::new(4, EntryKind::Summary, "dir", "", false));
+        let index = Index::new(1, commands, entries);
+        let result = Search::new(&index, &synonyms, &[]).run("ordner extrahieren", 5, None);
+        assert_eq!(names(&result)[0], "unzip");
+        assert!(!names(&result).contains(&"dir"));
+        let dir = Search::new(&index, &synonyms, &[]).run("dir", 5, None);
+        assert_eq!(names(&dir)[0], "dir");
+        assert!(!dir.commands[0].documented);
+    }
+
+    #[test]
+    fn english_query_finds_the_same() {
+        let (index, synonyms) = (index(), Synonyms::shipped());
+        let search = Search::new(&index, &synonyms, &[]);
+        assert_eq!(
+            names(&search.run("delete files older than 30 days", 5, None))[0],
+            "find"
+        );
+        assert_eq!(
+            names(&search.run("unpack a folder from a zip", 5, None))[0],
+            "unzip"
+        );
     }
 
     #[test]

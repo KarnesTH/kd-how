@@ -1,7 +1,10 @@
-mod system;
+mod cli;
 mod core;
 mod kd_cli;
+mod system;
+
+use cli::app::App;
 
 fn main() {
-    println!("Hello, world!");
+    std::process::exit(App::run());
 }

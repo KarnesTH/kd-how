@@ -1,4 +1,5 @@
 pub mod command;
+pub mod config;
 pub mod danger;
 pub mod entry;
 pub mod examples;

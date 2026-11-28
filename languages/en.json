@@ -1,0 +1,103 @@
+{
+  "app": {
+    "description": "Finds Linux commands by what you want to do"
+  },
+  "usage": {
+    "interactive": "",
+    "search": "<words...>",
+    "update": "--update [--full]",
+    "examples": "--add | --remove <id> | --list | --edit"
+  },
+  "help": {
+    "limit": "number of commands in the output",
+    "command": "only entries of this command",
+    "update": "update the index",
+    "full": "with --update: read everything again",
+    "add": "add an own example",
+    "remove": "remove an own example",
+    "list": "list own examples",
+    "edit": "open examples.txt in the editor",
+    "color": "auto, always, never",
+    "lang": "auto, en, de",
+    "help": "this help",
+    "version": "version"
+  },
+  "value": {
+    "limit": "n",
+    "command": "name",
+    "remove": "id",
+    "color": "mode",
+    "lang": "language"
+  },
+  "prompt": {
+    "query": "What do you want to do?",
+    "results": "Matches",
+    "next": "Next"
+  },
+  "choice": {
+    "new_search": "New search",
+    "quit": "Quit",
+    "save": "Save as own example",
+    "back": "Back"
+  },
+  "add": {
+    "command": "Command",
+    "line": "Line",
+    "description": "Description",
+    "tags": "Tags",
+    "not_installed": "{{name}} is not installed. Save anyway?",
+    "saved": "Example saved"
+  },
+  "remove": {
+    "done": "Example removed",
+    "unknown": "No own example with this number"
+  },
+  "list": {
+    "title": "Own examples",
+    "empty": "No own examples yet"
+  },
+  "number": "No. {{id}}",
+  "result": {
+    "own": "Own",
+    "example": "Example",
+    "option": "Option",
+    "synopsis": "Usage",
+    "no_page": "No man page available"
+  },
+  "search": {
+    "none": "Nothing found",
+    "terms": "searched: {{terms}}"
+  },
+  "hint": {
+    "stale": "New commands since the last index. Run how --update."
+  },
+  "warn": {
+    "danger": "Caution: changes or deletes data"
+  },
+  "index": {
+    "first": "No index yet, building it now",
+    "invalid": "Index unreadable, rebuilding it",
+    "progress": "Indexing commands",
+    "done": "Index updated",
+    "report": "{{commands}} commands · {{man}} with man page · {{changed}} read · {{removed}} removed"
+  },
+  "issue": {
+    "unknown_key": "{{file}} line {{line}}: unknown key {{key}}",
+    "unparsable": "{{file}} line {{line}}: not readable",
+    "incomplete": "{{file}} line {{line}}: no. {{id}} without command or line",
+    "duplicate": "{{file}} line {{line}}: no. {{id}} twice",
+    "config": "{{file}} line {{line}}: invalid, default applies"
+  },
+  "error": {
+    "unknown_flag": "Unknown option: {{flag}}",
+    "invalid_value": "Invalid value for {{flag}}: {{value}}",
+    "missing_value": "Value missing for {{flag}}",
+    "missing": "Missing: {{flags}}",
+    "conflict": "Cannot be combined: {{flags}}",
+    "arguments": "Invalid arguments",
+    "data_dir": "Data directory not found",
+    "index_save": "Index could not be saved",
+    "examples": "examples.txt could not be read or written",
+    "editor": "Editor could not be started: {{editor}}"
+  }
+}
