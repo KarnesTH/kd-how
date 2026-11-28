@@ -1,3 +1,10 @@
+pub mod command;
+pub mod danger;
+pub mod entry;
+pub mod examples;
+pub mod index;
+pub mod indexer;
 pub mod man_parser;
+pub mod search;
 pub mod synonyms;
 pub mod tokenizer;

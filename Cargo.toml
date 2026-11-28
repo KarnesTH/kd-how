@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
+lingua-i18n-rs = "0.3.0"
 
 [[bin]]
 name = "how"

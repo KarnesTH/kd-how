@@ -87,7 +87,7 @@ impl ManReader {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
@@ -99,14 +99,14 @@ mod tests {
 
     /// Serializes the tests, so no other test forks while a script file is still open for
     /// writing (ETXTBSY).
-    fn serial() -> MutexGuard<'static, ()> {
+    pub(crate) fn serial() -> MutexGuard<'static, ()> {
         SPAWN
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Writes an executable shell script into a fresh temp directory and returns its path.
-    fn script(tag: &str, body: &str) -> PathBuf {
+    pub(crate) fn script(tag: &str, body: &str) -> PathBuf {
         let dir = env::temp_dir().join(format!("kd-how-man-{tag}-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("man");
@@ -115,7 +115,7 @@ mod tests {
         path
     }
 
-    fn reader(path: PathBuf, timeout: Duration, limit: usize) -> ManReader {
+    pub(crate) fn reader(path: PathBuf, timeout: Duration, limit: usize) -> ManReader {
         ManReader {
             program: path.to_string_lossy().into_owned(),
             timeout,
