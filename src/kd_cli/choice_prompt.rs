@@ -19,7 +19,10 @@ pub struct ChoicePrompt {
 
 impl Choice {
     pub fn new(label: &str, hint: &str) -> Self {
-        Choice { label: label.into(), hint: hint.into() }
+        Choice {
+            label: label.into(),
+            hint: hint.into(),
+        }
     }
 }
 
@@ -31,8 +34,17 @@ impl From<&str> for Choice {
 
 impl ChoicePrompt {
     pub fn new(question: &str, choices: Vec<Choice>) -> Self {
-        let label_width = choices.iter().map(|choice| Text::width(&choice.label)).max().unwrap_or(0);
-        ChoicePrompt { prompt: Prompt::new(question), choices, page_size: 7, label_width }
+        let label_width = choices
+            .iter()
+            .map(|choice| Text::width(&choice.label))
+            .max()
+            .unwrap_or(0);
+        ChoicePrompt {
+            prompt: Prompt::new(question),
+            choices,
+            page_size: 7,
+            label_width,
+        }
     }
 
     /// Rows for the choices in `visible` (indices into the choices) with the cursor at `cursor`
@@ -56,7 +68,11 @@ impl ChoicePrompt {
         for (position, &index) in visible.iter().enumerate().skip(top).take(page) {
             let current = position == cursor;
             let choice = &self.choices[index];
-            let mut line = if current { Style::paint("❯", Theme::ACCENT, false) + " " } else { "  ".to_string() };
+            let mut line = if current {
+                Style::paint("❯", Theme::ACCENT, false) + " "
+            } else {
+                "  ".to_string()
+            };
             let marked = mark(index, current);
             if !marked.is_empty() {
                 line += &(marked + " ");
@@ -75,6 +91,13 @@ impl ChoicePrompt {
     }
 
     fn more(arrow: &str, count: usize) -> String {
-        format!("  {}", Style::paint(&format!("{arrow} {count} {}", Texts::get().more), Theme::MUTED, false))
+        format!(
+            "  {}",
+            Style::paint(
+                &format!("{arrow} {count} {}", Texts::get().more),
+                Theme::MUTED,
+                false
+            )
+        )
     }
 }

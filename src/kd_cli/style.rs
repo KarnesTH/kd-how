@@ -19,17 +19,28 @@ impl Style {
             return text.to_string();
         }
         let weight = if bold { "\x1b[1m" } else { "" };
-        format!("{weight}\x1b[38;2;{};{};{}m{text}\x1b[0m", color.0, color.1, color.2)
+        format!(
+            "{weight}\x1b[38;2;{};{};{}m{text}\x1b[0m",
+            color.0, color.1, color.2
+        )
     }
 
     /// Wraps text in bold plus reset, unchanged without colors.
     pub fn bold(text: &str) -> String {
-        if Terminal::colors() { format!("\x1b[1m{text}\x1b[0m") } else { text.to_string() }
+        if Terminal::colors() {
+            format!("\x1b[1m{text}\x1b[0m")
+        } else {
+            text.to_string()
+        }
     }
 
     /// Wraps text in reverse video plus reset, unchanged without colors.
     pub fn inverse(text: &str) -> String {
-        if Terminal::colors() { format!("\x1b[7m{text}\x1b[0m") } else { text.to_string() }
+        if Terminal::colors() {
+            format!("\x1b[7m{text}\x1b[0m")
+        } else {
+            text.to_string()
+        }
     }
 
     /// Returns a `▌` bar in the color of the mark (success accent, error red, warning yellow, info
@@ -42,7 +53,7 @@ impl Style {
                 Mark::Warning => "!",
                 Mark::Info => "i",
             }
-                .to_string();
+            .to_string();
         }
         let color = match mark {
             Mark::Success => Theme::ACCENT,

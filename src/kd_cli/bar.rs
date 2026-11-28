@@ -20,10 +20,22 @@ impl Bar {
         let (full, empty) = Self::glyphs(style);
         let cells = fraction.clamp(0.0, 1.0) * width as f64;
         let done = cells as usize;
-        let partial = if style == BarStyle::Fine && done < width { EIGHTHS[((cells - cells.floor()) * 8.0) as usize] } else { "" };
+        let partial = if style == BarStyle::Fine && done < width {
+            EIGHTHS[((cells - cells.floor()) * 8.0) as usize]
+        } else {
+            ""
+        };
         let rest = width - done - usize::from(!partial.is_empty());
-        let remaining = if style == BarStyle::Fine { " ".repeat(rest) } else { empty.repeat(rest) };
-        Self::frame(style, Style::paint(&(full.repeat(done) + partial), color, false) + &Style::paint(&remaining, Theme::FAINT, false))
+        let remaining = if style == BarStyle::Fine {
+            " ".repeat(rest)
+        } else {
+            empty.repeat(rest)
+        };
+        Self::frame(
+            style,
+            Style::paint(&(full.repeat(done) + partial), color, false)
+                + &Style::paint(&remaining, Theme::FAINT, false),
+        )
     }
 
     /// Draws an empty bar of `width` columns with a block of a quarter of the width that moves back
@@ -52,6 +64,10 @@ impl Bar {
     }
 
     fn frame(style: BarStyle, inner: String) -> String {
-        if style == BarStyle::Ascii { format!("[{inner}]") } else { inner }
+        if style == BarStyle::Ascii {
+            format!("[{inner}]")
+        } else {
+            inner
+        }
     }
 }

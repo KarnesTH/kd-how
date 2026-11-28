@@ -53,20 +53,46 @@ impl<'a> Interactive<'a> {
         }
     }
 
-    /// Shows the hit list until "new search" (returns true) or "quit"/Esc (returns false).
+    /// Shows the hit list until "new search" (returns true) or "quit"/Esc (returns false). Each
+    /// row starts with the command name padded to the longest one. A command without hits gets
+    /// one row with its first synopsis line (or its name) and the summary as hint.
     fn pick(&self, result: &SearchResult) -> Result<bool, PromptError> {
-        let hits: Vec<(usize, usize)> = result
+        let rows: Vec<(usize, Option<usize>)> = result
             .commands
             .iter()
             .enumerate()
-            .flat_map(|(c, command)| (0..command.hits.len()).map(move |h| (c, h)))
+            .flat_map(|(c, command)| {
+                let hits: Vec<(usize, Option<usize>)> =
+                    (0..command.hits.len()).map(|h| (c, Some(h))).collect();
+                if hits.is_empty() {
+                    vec![(c, None)]
+                } else {
+                    hits
+                }
+            })
             .collect();
+        let width = result
+            .commands
+            .iter()
+            .map(|command| command.name.chars().count())
+            .max()
+            .unwrap_or(0);
         loop {
-            let mut choices: Vec<Choice> = hits
+            let mut choices: Vec<Choice> = rows
                 .iter()
                 .map(|&(c, h)| {
-                    let hit = &result.commands[c].hits[h];
-                    Choice::new(&hit.text, &hit.description)
+                    let command = &result.commands[c];
+                    let (text, hint) = match h {
+                        Some(h) => (
+                            command.hits[h].text.as_str(),
+                            command.hits[h].description.as_str(),
+                        ),
+                        None => (
+                            command.synopsis.as_deref().unwrap_or(&command.name),
+                            command.summary.as_str(),
+                        ),
+                    };
+                    Choice::new(&format!("{:<width$}  {text}", command.name), hint)
                 })
                 .collect();
             choices.push(Tr::get("choice.new_search").as_str().into());
@@ -76,18 +102,22 @@ impl<'a> Interactive<'a> {
                 Err(PromptError::Aborted) => return Ok(false),
                 Err(error) => return Err(error),
             };
-            if index == hits.len() {
+            if index == rows.len() {
                 return Ok(true);
             }
-            if index > hits.len() {
+            if index > rows.len() {
                 return Ok(false);
             }
-            let (c, h) = hits[index];
-            let (command, hit) = (&result.commands[c], &result.commands[c].hits[h]);
-            View::hit(command, hit);
+            let (c, h) = rows[index];
+            let command = &result.commands[c];
+            let hit = h.map(|h| &command.hits[h]);
+            match hit {
+                Some(hit) => View::hit(command, hit),
+                None => View::overview(command),
+            }
 
             let mut actions = Vec::new();
-            if hit.kind != HitKind::Own {
+            if hit.is_some_and(|hit| hit.kind != HitKind::Own) {
                 actions.push(Tr::get("choice.save"));
             }
             actions.push(Tr::get("choice.back"));
@@ -104,7 +134,9 @@ impl<'a> Interactive<'a> {
             if action == Tr::get("choice.quit") {
                 return Ok(false);
             }
-            if action == Tr::get("choice.save") {
+            if let Some(hit) = hit
+                && action == Tr::get("choice.save")
+            {
                 self.save(&command.name, &hit.text, &hit.description)?;
             }
         }

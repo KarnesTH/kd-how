@@ -118,15 +118,26 @@ impl Texts {
     pub fn get() -> &'static Texts {
         let mut language = LANGUAGE.load(Ordering::Relaxed);
         if language == UNSET {
-            language = if Self::german_locale() { GERMAN_TEXTS } else { ENGLISH_TEXTS };
+            language = if Self::german_locale() {
+                GERMAN_TEXTS
+            } else {
+                ENGLISH_TEXTS
+            };
             LANGUAGE.store(language, Ordering::Relaxed);
         }
-        if language == GERMAN_TEXTS { &GERMAN } else { &ENGLISH }
+        if language == GERMAN_TEXTS {
+            &GERMAN
+        } else {
+            &ENGLISH
+        }
     }
 
     /// Uses the German or English texts for every following get() instead of the detected locale.
     pub fn set_german(german: bool) {
-        LANGUAGE.store(if german { GERMAN_TEXTS } else { ENGLISH_TEXTS }, Ordering::Relaxed);
+        LANGUAGE.store(
+            if german { GERMAN_TEXTS } else { ENGLISH_TEXTS },
+            Ordering::Relaxed,
+        );
     }
 
     fn german_locale() -> bool {

@@ -16,22 +16,35 @@ unsafe extern "C" {
 
 pub struct ManReader {
     program: String,
+    locale: String,
     timeout: Duration,
     limit: usize,
 }
 
 impl ManReader {
-    /// Creates a reader with 5 seconds timeout and 2 MiB output limit.
-    pub fn new() -> Self {
+    /// Creates a reader with 5 seconds timeout and 2 MiB output limit. German reads the German
+    /// page when one is installed: the locale is the first of `LC_ALL`, `LC_MESSAGES`, `LANG`
+    /// that starts with `de`, otherwise `de_DE.UTF-8`. English uses `C.UTF-8`.
+    pub fn new(german: bool) -> Self {
+        let locale = if german {
+            ["LC_ALL", "LC_MESSAGES", "LANG"]
+                .iter()
+                .filter_map(|name| env::var(name).ok())
+                .find(|value| value.starts_with("de"))
+                .unwrap_or_else(|| "de_DE.UTF-8".into())
+        } else {
+            "C.UTF-8".into()
+        };
         ManReader {
             program: "man".into(),
+            locale,
             timeout: TIMEOUT,
             limit: LIMIT,
         }
     }
 
     /// Runs `man --nh --nj -P cat -- <name>` in its own process group with a cleared environment
-    /// (`PATH`, `MANPATH` when set, `LC_ALL=C.UTF-8`, `MANWIDTH=200`), stdin and stderr closed.
+    /// (`PATH`, `MANPATH` when set, `LC_ALL` with the reader locale, `MANWIDTH=200`), stdin and stderr closed.
     /// stdout is read on a separate thread up to the limit plus one byte. Returns the page text,
     /// or `None` when man exits non zero, prints nothing, exceeds the limit or the timeout; in the
     /// last two cases the whole process group is killed. Fails only when man cannot be started.
@@ -40,7 +53,7 @@ impl ManReader {
         command
             .args(["--nh", "--nj", "-P", "cat", "--", name])
             .env_clear()
-            .env("LC_ALL", "C.UTF-8")
+            .env("LC_ALL", &self.locale)
             .env("MANWIDTH", "200")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -118,6 +131,7 @@ pub(crate) mod tests {
     pub(crate) fn reader(path: PathBuf, timeout: Duration, limit: usize) -> ManReader {
         ManReader {
             program: path.to_string_lossy().into_owned(),
+            locale: "C.UTF-8".into(),
             timeout,
             limit,
         }
@@ -156,6 +170,8 @@ pub(crate) mod tests {
         unsafe { env::set_var("MANOPT", "--html") };
         let page = reader(man, TIMEOUT, LIMIT).read("x").unwrap().unwrap();
         assert!(page.contains("LC_ALL=C.UTF-8"));
+        assert_eq!(ManReader::new(false).locale, "C.UTF-8");
+        assert!(ManReader::new(true).locale.starts_with("de"));
         assert!(page.contains("MANWIDTH=200"));
         assert!(!page.contains("MANOPT"));
     }

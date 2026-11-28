@@ -25,6 +25,7 @@ struct Parsed {
 
 pub struct Indexer {
     reader: ManReader,
+    language: String,
     executables: Vec<Executable>,
     kept: HashMap<String, Parsed>,
     changed: Vec<usize>,
@@ -32,23 +33,32 @@ pub struct Indexer {
 }
 
 impl Indexer {
-    /// Scans `$PATH` and compares the executables with the previous index (see `with`).
-    pub fn new(previous: Option<Index>, full: bool) -> Self {
-        Self::with(ManReader::new(), PathScan::executables(), previous, full)
+    /// Scans `$PATH` and compares the executables with the previous index (see `with`). German
+    /// reads the German man pages where installed and stores the index as `de`, otherwise `en`.
+    pub fn new(previous: Option<Index>, full: bool, german: bool) -> Self {
+        let language = if german { "de" } else { "en" };
+        Self::with(
+            ManReader::new(german),
+            language,
+            PathScan::executables(),
+            previous,
+            full,
+        )
     }
 
     /// Compares the executables with the previous index. An executable is changed when it is
-    /// new or its path or mtime differ; with `full` or without previous index every executable
-    /// is changed. Unchanged commands keep their parsed entries, commands of the previous index
+    /// new or its path or mtime differ; with `full`, without previous index or when the previous
+    /// index has another language every executable is changed. Unchanged commands keep their parsed entries, commands of the previous index
     /// that are no longer present are counted as removed.
     pub fn with(
         reader: ManReader,
+        language: &str,
         executables: Vec<Executable>,
         previous: Option<Index>,
         full: bool,
     ) -> Self {
         let mut kept = HashMap::new();
-        if let Some(index) = previous.filter(|_| !full) {
+        if let Some(index) = previous.filter(|index| !full && index.language == language) {
             let mut grouped: Vec<Vec<(EntryKind, String, String, bool)>> =
                 vec![Vec::new(); index.commands.len()];
             for entry in index.entries {
@@ -79,6 +89,7 @@ impl Indexer {
         let removed = before - kept.len();
         Indexer {
             reader,
+            language: language.to_string(),
             executables,
             kept,
             changed,
@@ -98,6 +109,7 @@ impl Indexer {
     pub fn run(self, tick: impl Fn() + Sync) -> (Index, Report) {
         let Indexer {
             reader,
+            language,
             executables,
             mut kept,
             changed,
@@ -157,7 +169,7 @@ impl Indexer {
         let built_at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |duration| duration.as_secs());
-        (Index::new(built_at, commands, entries), report)
+        (Index::new(built_at, &language, commands, entries), report)
     }
 
     /// Reads and parses the man page of one executable into a command with its entries.
@@ -267,6 +279,7 @@ EXAMPLES
         let ticks = AtomicUsize::new(0);
         let indexer = Indexer::with(
             fake_man("build"),
+            "en",
             vec![executable("unzip", 1), executable("zipnote", 1)],
             None,
             false,
@@ -313,15 +326,17 @@ EXAMPLES
         let _guard = serial();
         let (first, _) = Indexer::with(
             fake_man("update"),
+            "en",
             vec![executable("unzip", 1), executable("zipnote", 1)],
             None,
             false,
         )
-            .run(|| {});
+        .run(|| {});
         let entry_count = first.entries.len();
 
         let unchanged = Indexer::with(
             fake_man("update"),
+            "en",
             vec![executable("unzip", 1)],
             Some(first),
             false,
@@ -334,12 +349,35 @@ EXAMPLES
 
         let touched = Indexer::with(
             fake_man("update"),
+            "en",
             vec![executable("unzip", 2)],
             Some(second),
             false,
         );
         assert_eq!(touched.pending(), 1);
-        let full = Indexer::with(fake_man("update"), vec![executable("unzip", 2)], None, true);
+        let full = Indexer::with(
+            fake_man("update"),
+            "en",
+            vec![executable("unzip", 2)],
+            None,
+            true,
+        );
         assert_eq!(full.pending(), 1);
+        let (english, _) = Indexer::with(
+            fake_man("update"),
+            "en",
+            vec![executable("unzip", 2)],
+            None,
+            false,
+        )
+        .run(|| {});
+        let german = Indexer::with(
+            fake_man("update"),
+            "de",
+            vec![executable("unzip", 2)],
+            Some(english),
+            false,
+        );
+        assert_eq!(german.pending(), 1);
     }
 }

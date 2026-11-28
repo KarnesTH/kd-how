@@ -43,7 +43,14 @@ impl Progress {
     /// On a terminal the line is redrawn every 100 ms, without one only the final line is printed.
     /// Dropping it without an end removes the line.
     pub fn new(label: &str, total: u64, unit: ProgressUnit, style: BarStyle) -> Self {
-        let state = Arc::new(Mutex::new(State { label: label.into(), total, value: 0, unit, style, started: Instant::now() }));
+        let state = Arc::new(Mutex::new(State {
+            label: label.into(),
+            total,
+            value: 0,
+            unit,
+            style,
+            started: Instant::now(),
+        }));
         let stop = Arc::new(AtomicBool::new(false));
         let terminal = Terminal::is_terminal();
         let thread = terminal.then(|| {
@@ -54,14 +61,23 @@ impl Progress {
                 while !stop.load(Ordering::Relaxed) {
                     if let Ok(state) = state.lock() {
                         let line = state.line(tick);
-                        Terminal::write(&("\r\x1b[2K".to_string() + &Text::truncate(&line, Terminal::width().saturating_sub(1))));
+                        Terminal::write(
+                            &("\r\x1b[2K".to_string()
+                                + &Text::truncate(&line, Terminal::width().saturating_sub(1))),
+                        );
                     }
                     tick += 1;
                     thread::sleep(TICK_TIME);
                 }
             })
         });
-        Progress { state, stop, thread, terminal, running: true }
+        Progress {
+            state,
+            stop,
+            thread,
+            terminal,
+            running: true,
+        }
     }
 
     /// Adds `amount` to the current value.
@@ -98,11 +114,29 @@ impl Progress {
             .lock()
             .map(|state| (state.label.clone(), state.started.elapsed().as_secs_f64()))
             .unwrap_or_default();
-        let mut out = if self.terminal { "\r\x1b[2K".to_string() } else { String::new() };
+        let mut out = if self.terminal {
+            "\r\x1b[2K".to_string()
+        } else {
+            String::new()
+        };
         out += &Style::mark(if ok { Mark::Success } else { Mark::Error });
-        out += &format!(" {}", Style::paint(if text.is_empty() { &label } else { text }, Theme::TEXT, false));
+        out += &format!(
+            " {}",
+            Style::paint(
+                if text.is_empty() { &label } else { text },
+                Theme::TEXT,
+                false
+            )
+        );
         if ok {
-            out += &format!(" {}", Style::paint(&format!("({} s)", Text::decimal(seconds)), Theme::MUTED, false));
+            out += &format!(
+                " {}",
+                Style::paint(
+                    &format!("({} s)", Text::decimal(seconds)),
+                    Theme::MUTED,
+                    false
+                )
+            );
         }
         Terminal::write(&(out + "\n"));
         Terminal::show_cursor();
@@ -124,29 +158,62 @@ impl State {
         let head = Style::paint(&self.label, Theme::TEXT, false) + "  ";
         let mut fraction = 0.0;
         let tail = if self.total == 0 {
-            format!("  {}", Style::paint(&Text::duration(seconds as u64), Theme::MUTED, false))
+            format!(
+                "  {}",
+                Style::paint(&Text::duration(seconds as u64), Theme::MUTED, false)
+            )
         } else {
             fraction = (self.value as f64 / self.total as f64).min(1.0);
             let percent = (fraction * 100.0).floor() as u64;
-            let mut tail = format!("  {}", Style::paint(&Text::pad(&format!("{percent} %"), 5, Align::Right), Theme::TEXT, true));
+            let mut tail = format!(
+                "  {}",
+                Style::paint(
+                    &Text::pad(&format!("{percent} %"), 5, Align::Right),
+                    Theme::TEXT,
+                    true
+                )
+            );
             if self.unit == ProgressUnit::Bytes {
-                tail += &Style::paint(&format!(" · {} / {}", Text::bytes(self.value), Text::bytes(self.total)), Theme::MUTED, false);
+                tail += &Style::paint(
+                    &format!(
+                        " · {} / {}",
+                        Text::bytes(self.value),
+                        Text::bytes(self.total)
+                    ),
+                    Theme::MUTED,
+                    false,
+                );
                 if seconds > 0.5 && self.value > 0 {
                     let speed = self.value as f64 / seconds;
                     let left = (self.total.saturating_sub(self.value) as f64 / speed) as u64;
                     tail += &Style::paint(
-                        &format!(" · {}/s · {} {}", Text::bytes(speed as u64), texts.remaining, Text::duration(left)),
+                        &format!(
+                            " · {}/s · {} {}",
+                            Text::bytes(speed as u64),
+                            texts.remaining,
+                            Text::duration(left)
+                        ),
                         Theme::MUTED,
                         false,
                     );
                 }
             } else {
-                tail += &Style::paint(&format!(" · {}/{}", Text::grouped(self.value), Text::grouped(self.total)), Theme::MUTED, false);
+                tail += &Style::paint(
+                    &format!(
+                        " · {}/{}",
+                        Text::grouped(self.value),
+                        Text::grouped(self.total)
+                    ),
+                    Theme::MUTED,
+                    false,
+                );
             }
             tail
         };
         let width = Terminal::width().saturating_sub(1);
-        let used = Text::width(&head) + Text::width(&tail) + if self.style == BarStyle::Ascii { 2 } else { 0 };
+        let used = Text::width(&head)
+            + Text::width(&tail)
+            + if self.style == BarStyle::Ascii { 2 } else { 0 };
         let bar = (if width > used { width - used } else { MIN_BAR }).clamp(MIN_BAR, MAX_BAR);
         let drawn = if self.total == 0 {
             Bar::bouncing(tick, bar, self.style, Theme::ACCENT)

@@ -42,7 +42,10 @@ impl HelpFormatter {
     pub fn option(mut self, flags: &str, description: &str, value_name: &str) -> Self {
         let mut flags = flags.to_string();
         if !value_name.is_empty() {
-            flags += &format!(" {}", Style::paint(&format!("<{value_name}>"), Theme::MUTED, false));
+            flags += &format!(
+                " {}",
+                Style::paint(&format!("<{value_name}>"), Theme::MUTED, false)
+            );
         }
         self.options.push((flags, description.into()));
         self
@@ -63,7 +66,11 @@ impl HelpFormatter {
         if !self.usages.is_empty() {
             out += &format!("\n{}\n", Style::paint(texts.usage, Theme::ACCENT, true));
             for line in &self.usages {
-                out += &format!("  {} {}\n", Style::paint(&self.name, Theme::TEXT, true), Style::paint(line, Theme::MUTED, false));
+                out += &format!(
+                    "  {} {}\n",
+                    Style::paint(&self.name, Theme::TEXT, true),
+                    Style::paint(line, Theme::MUTED, false)
+                );
             }
         }
         out += &Self::section(texts.commands, &self.commands);
@@ -80,7 +87,11 @@ impl HelpFormatter {
         if entries.is_empty() {
             return String::new();
         }
-        let width = entries.iter().map(|(name, _)| Text::width(name)).max().unwrap_or(0);
+        let width = entries
+            .iter()
+            .map(|(name, _)| Text::width(name))
+            .max()
+            .unwrap_or(0);
         let mut out = format!("\n{}\n", Style::paint(title, Theme::ACCENT, true));
         for (name, description) in entries {
             out += &format!(

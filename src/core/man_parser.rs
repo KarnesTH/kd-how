@@ -1,15 +1,21 @@
+const NAME_SECTIONS: &[&str] = &["NAME", "BEZEICHNUNG"];
+const SYNOPSIS_SECTIONS: &[&str] = &["SYNOPSIS", "ÜBERSICHT"];
+const EXAMPLE_SECTIONS: &[&str] = &["EXAMPLES", "EXAMPLE", "BEISPIELE", "BEISPIEL"];
 const NO_OPTION_SECTIONS: &[&str] = &[
-    "NAME",
-    "SYNOPSIS",
-    "EXAMPLES",
-    "EXAMPLE",
     "SEE ALSO",
+    "SIEHE AUCH",
     "AUTHOR",
     "AUTHORS",
+    "AUTOR",
+    "AUTOREN",
     "BUGS",
+    "FEHLER",
     "REPORTING BUGS",
+    "FEHLER MELDEN",
     "COPYRIGHT",
     "HISTORY",
+    "GESCHICHTE",
+    "ÜBERSETZUNG",
 ];
 const SOFT_HYPHEN: char = '\u{2010}';
 const PROMPTS: &[&str] = &["$ ", "# ", "% "];
@@ -61,9 +67,13 @@ impl ManParser {
         };
         for section in &sections {
             match section.title.as_str() {
-                "NAME" => page.summary = Self::summary(section),
-                "SYNOPSIS" => page.synopsis = Self::synopsis(section),
-                "EXAMPLES" | "EXAMPLE" => page.examples.extend(Self::examples(name, section)),
+                title if NAME_SECTIONS.contains(&title) => page.summary = Self::summary(section),
+                title if SYNOPSIS_SECTIONS.contains(&title) => {
+                    page.synopsis = Self::synopsis(name, section)
+                }
+                title if EXAMPLE_SECTIONS.contains(&title) => {
+                    page.examples.extend(Self::examples(name, section))
+                }
                 title if !NO_OPTION_SECTIONS.contains(&title) => {
                     page.options.extend(Self::options(section))
                 }
@@ -151,12 +161,13 @@ impl ManParser {
         sections
     }
 
-    /// True for lines made of ASCII capitals, digits and spaces with at least one capital.
+    /// True for lines made of capitals (umlauts included), digits and spaces with at least one
+    /// capital.
     fn is_header(line: &str) -> bool {
-        line.chars().any(|c| c.is_ascii_uppercase())
+        line.chars().any(char::is_uppercase)
             && line
             .chars()
-            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == ' ')
+            .all(|c| c.is_uppercase() || c.is_ascii_digit() || c == ' ')
     }
 
     /// Joins the NAME section and returns the text after the first ` - `, or the whole text when
@@ -175,11 +186,33 @@ impl ManParser {
         }
     }
 
-    /// Returns one joined line per paragraph of the SYNOPSIS section.
-    fn synopsis(section: &Section) -> Vec<String> {
+    /// Returns one joined line per paragraph of the SYNOPSIS section. Lines indented less than
+    /// the shallowest line starting with the command name are subheadings (`Aufruf im
+    /// UNIX-Stil`) and are dropped.
+    fn synopsis(name: &str, section: &Section) -> Vec<String> {
+        let starts = |text: &str| {
+            text.strip_prefix(name)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+        };
+        let command_indent = section
+            .lines
+            .iter()
+            .flatten()
+            .filter(|line| starts(&line.text))
+            .map(|line| line.indent)
+            .min()
+            .unwrap_or(0);
         Self::paragraphs(section)
             .into_iter()
-            .map(|lines| Self::join(lines.iter().map(|line| line.text.as_str())))
+            .map(|lines| {
+                Self::join(
+                    lines
+                        .iter()
+                        .filter(|line| line.indent >= command_indent)
+                        .map(|line| line.text.as_str()),
+                )
+            })
+            .filter(|line| !line.is_empty())
             .collect()
     }
 
@@ -244,9 +277,10 @@ impl ManParser {
     /// the section has only one indent, or when it carries a prompt and contains the command name
     /// as a word. A trailing `\` joins the next line. Lines that are only `or` are skipped, a line
     /// starting with `•` opens a new prose block. Command lines in a row, also across blank lines,
-    /// form one group. The description of a group is the prose block before it when that ends
-    /// with `:` or is a bullet, otherwise the block after it, otherwise the one before it. A
-    /// leading parenthesized note is removed from the description.
+    /// form one group. When the prose block after the group starts lowercase, it continues the
+    /// sentence of the block before it and the description is both joined. Otherwise it is the
+    /// block before when that ends with `:` or is a bullet, otherwise the block after, otherwise
+    /// the one before. A leading parenthesized note is removed from the description.
     fn examples(name: &str, section: &Section) -> Vec<ManExample> {
         let lines: Vec<&Line> = section.lines.iter().flatten().collect();
         let shallowest = lines.iter().map(|line| line.indent).min().unwrap_or(0);
@@ -299,7 +333,27 @@ impl ManParser {
             };
             let before = index.checked_sub(1).and_then(|i| blocks.get(i));
             let after = blocks.get(index + 1);
+            let continuation = match after {
+                Some(Block::Prose {
+                         text,
+                         bullet: false,
+                     }) if text.chars().next().is_some_and(char::is_lowercase) => Some(text.as_str()),
+                _ => None,
+            };
             let description = match (before, after) {
+                (
+                    Some(Block::Prose {
+                             text,
+                             bullet: false,
+                         }),
+                    _,
+                ) if continuation.is_some() => {
+                    format!(
+                        "{} {}",
+                        text.trim_end_matches(':').trim_end(),
+                        continuation.unwrap_or_default()
+                    )
+                }
                 (Some(Block::Prose { text, bullet }), _) if *bullet || text.ends_with(':') => {
                     text.trim_end_matches(':').trim_end().to_string()
                 }
@@ -539,6 +593,48 @@ OPTIONS
         assert!(page.examples.is_empty());
     }
 
+    const TAR_DE: &str = r#"TAR(1)                                                                                    Handbuch zu GNU TAR                                                                                    TAR(1)
+
+BEZEICHNUNG
+     tar - ein Archivierungswerkzeug
+
+ÜBERSICHT
+   Traditioneller Aufruf
+     tar {A|c|d|r|t|u|x}[GnSkUWOmpsMBiajJzZhPlRvwo] [ARG …]
+
+   Aufruf im UNIX-Stil
+     tar -A [OPTIONEN] -f ARCHIV ARCHIV …
+
+     tar -c [-f ARCHIV] [OPTIONEN] [DATEI …]
+
+ANMERKUNGEN
+     Diese Handbuchseite ist eine Kurzbeschreibung von GNU tar. Detailliertere Erläuterungen einschließlich Beispielen und Empfehlungen für Befehlsaufrufe finden Sie im GNU Tar Manual im
+     Texinfo-Format. Wenn das Anzeigeprogramm info(1) und die Dokumentation zu Tar auf Ihrem System korrekt installiert sind, können Sie mit dem Befehl
+
+         info tar
+
+     auf das vollständige Handbuch zugreifen.
+
+BESCHREIBUNG
+     GNU tar ist ein Archivprogramm, das mit dem Ziel entwickelt wird, mehrere Dateien in einer einzigen Datei zu speichern (einem Archiv) sowie diese Dateien zu bearbeiten. Das Archiv kann entweder
+     eine reguläre Datei oder ein Gerät sein (zum Beispiel ein Bandlaufwerk, woraus der Name des Programms abgeleitet wurde, der für tape archiver steht), das sich auf einem lokalen Rechner oder auch
+"#;
+
+    #[test]
+    fn reads_german_pages() {
+        let page = ManParser::parse("tar", TAR_DE);
+        assert_eq!(page.summary, "ein Archivierungswerkzeug");
+        assert_eq!(
+            page.synopsis,
+            [
+                "tar {A|c|d|r|t|u|x}[GnSkUWOmpsMBiajJzZhPlRvwo] [ARG …]",
+                "tar -A [OPTIONEN] -f ARCHIV ARCHIV …",
+                "tar -c [-f ARCHIV] [OPTIONEN] [DATEI …]",
+            ]
+        );
+        assert!(page.options.is_empty() && page.examples.is_empty());
+    }
+
     #[test]
     fn strips_overstrike_and_ansi() {
         let raw = "N\x08NA\x08AM\x08ME\x08E\n     \x1b[1mls\x1b[0m - list directory contents\n";
@@ -689,6 +785,93 @@ TIPS
              $ find . -perm /u+w,g+w
              $ find . -perm /u=w,g=w
 "#;
+
+    const ZIP_EXAMPLES: &str = r#"EXAMPLES
+     The simplest example:
+
+            zip stuff *
+
+     creates the archive stuff.zip (assuming it does not exist) and puts all the files in the current directory in it, in compressed form (the .zip suffix is added automatically, unless the archive
+     name contains a dot already; this allows the explicit specification of other suffixes).
+
+     Because of the way the shell on Unix does filename substitution, files starting with "." are not included; to include these as well:
+
+            zip stuff .* *
+
+     Even this will not include any subdirectories from the current directory.
+
+     To zip up an entire directory, the command:
+
+            zip -r foo foo
+
+     creates the archive foo.zip, containing all the files and directories in the directory foo that is contained within the current directory.
+
+     You may want to make a zip archive that contains the files in foo, without recording the directory name, foo.  You can use the -j option to leave off the paths, as in:
+
+            zip -j foo foo/*
+
+     If you are short on disk space, you might not have enough room to hold both the original directory and the corresponding compressed zip archive.  In this case, you can create the archive in
+     steps using the -m option.  If foo contains the subdirectories tom, dick, and harry, you can:
+
+            zip -rm foo foo/tom
+            zip -rm foo foo/dick
+            zip -rm foo foo/harry
+
+     where the first command creates foo.zip, and the next two add to it.  At the completion of each zip command, the last created archive is deleted, making room for the next zip command to
+     function.
+
+     Use -s to set the split size and create a split archive.  The size is given as a number followed optionally by one of k (kB), m (MB), g (GB), or t (TB).  The command
+
+            zip -s 2g -r split.zip foo
+
+     creates a split archive of the directory foo with splits no bigger than 2 GB each.  If foo contained 5 GB of contents and the contents were stored in the split archive without compression (to
+     make this example simple), this would create three splits, split.z01 at 2 GB, split.z02 at 2 GB, and split.zip at a little over 1 GB.
+
+     The -sp option can be used to pause zip between splits to allow changing removable media, for example, but read the descriptions and warnings for both -s and -sp below.
+
+     Though zip does not update split archives, zip provides the new option -O (--output-file) to allow split archives to be updated and saved in a new archive.  For example,
+
+            zip inarchive.zip foo.c bar.c --out outarchive.zip
+
+     reads archive inarchive.zip, even if split, adds the files foo.c and bar.c, and writes the resulting archive to outarchive.zip.  If inarchive.zip is split then outarchive.zip defaults to the
+     same split size.  Be aware that outarchive.zip and any split files that are created with it are always overwritten without warning.  This may be changed in the future.
+
+PATTERN MATCHING
+"#;
+
+    #[test]
+    fn joins_lowercase_continuations_from_zip() {
+        let page = ManParser::parse("zip", ZIP_EXAMPLES);
+        let pairs = pairs(&page);
+        assert_eq!(pairs.len(), 9);
+        assert!(
+            pairs[0]
+                .1
+                .starts_with("The simplest example creates the archive stuff.zip")
+        );
+        assert_eq!(
+            pairs[1].1,
+            "Because of the way the shell on Unix does filename substitution, files starting with \".\" are not included; to include these as well"
+        );
+        assert_eq!(pairs[2].0, "zip -r foo foo");
+        assert!(pairs[2].1.starts_with("To zip up an entire directory, the command creates the archive foo.zip, containing all the files and directories"));
+        assert!(
+            pairs[4]
+                .1
+                .ends_with("making room for the next zip command to function.")
+        );
+        assert_eq!(pairs[4].1, pairs[6].1);
+        assert!(
+            pairs[7]
+                .1
+                .contains("The command creates a split archive of the directory foo")
+        );
+        assert!(
+            pairs[8]
+                .1
+                .contains("For example, reads archive inarchive.zip")
+        );
+    }
 
     fn pairs(page: &ManPage) -> Vec<(&str, &str)> {
         page.examples

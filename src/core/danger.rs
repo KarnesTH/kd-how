@@ -61,7 +61,7 @@ impl Danger {
             COMMANDS.contains(&command)
                 || command.starts_with("mkfs")
                 || (RECURSIVE.contains(&command)
-                && words.any(|word| word == "-R" || word == "--recursive"))
+                    && words.any(|word| word == "-R" || word == "--recursive"))
         })
     }
 

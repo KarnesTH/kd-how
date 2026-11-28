@@ -12,7 +12,10 @@ impl Confirm {
     /// Creates a yes/no question. The default is used on Enter and shown as capital letter in
     /// `(j/N)` or `(J/n)`.
     pub fn new(question: &str, default: bool) -> Self {
-        Confirm { prompt: Prompt::new(question), default }
+        Confirm {
+            prompt: Prompt::new(question),
+            default,
+        }
     }
 
     /// Waits for `j`/`y`, `n` or Enter. Esc and Ctrl+C abort.
@@ -36,7 +39,8 @@ impl Confirm {
                 KeyType::Char if key.text.to_lowercase() == "n" => false,
                 _ => continue,
             };
-            self.prompt.succeed(if answer { texts.yes } else { texts.no });
+            self.prompt
+                .succeed(if answer { texts.yes } else { texts.no });
             return Ok(answer);
         }
     }

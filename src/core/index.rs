@@ -10,7 +10,7 @@ use crate::core::tokenizer::Tokenizer;
 use crate::system::dirs::Dirs;
 
 const MAGIC: &[u8; 8] = b"KDHOWIDX";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const FILE_NAME: &str = "index.bin";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,6 +22,7 @@ pub struct Posting {
 #[derive(Debug, PartialEq)]
 pub struct Index {
     pub built_at: u64,
+    pub language: String,
     pub commands: Vec<Command>,
     pub entries: Vec<Entry>,
     postings: HashMap<String, Vec<Posting>>,
@@ -32,7 +33,12 @@ impl Index {
     /// Builds the inverted index. Every entry is tokenized from its text, its description and the
     /// name of its command; the token count is stored on the entry (capped at `u16::MAX`), each
     /// distinct term gets a posting with its frequency, and the average token count is computed.
-    pub fn new(built_at: u64, commands: Vec<Command>, mut entries: Vec<Entry>) -> Self {
+    pub fn new(
+        built_at: u64,
+        language: &str,
+        commands: Vec<Command>,
+        mut entries: Vec<Entry>,
+    ) -> Self {
         let mut postings: HashMap<String, Vec<Posting>> = HashMap::new();
         let mut total: u64 = 0;
         for (id, entry) in entries.iter_mut().enumerate() {
@@ -64,6 +70,7 @@ impl Index {
         };
         Index {
             built_at,
+            language: language.to_string(),
             commands,
             entries,
             postings,
@@ -104,6 +111,7 @@ impl Index {
             return Err(invalid("not a kd-how index of this version"));
         }
         let built_at = reader.u64()?;
+        let language = reader.string()?;
         let avg_entry_len = f32::from_bits(reader.u32()?);
 
         let count = reader.count(23)?;
@@ -176,6 +184,7 @@ impl Index {
         }
         Ok(Index {
             built_at,
+            language,
             commands,
             entries,
             postings,
@@ -191,6 +200,7 @@ impl Index {
         writer.out.extend_from_slice(MAGIC);
         writer.u32(VERSION);
         writer.u64(self.built_at);
+        writer.string(&self.language)?;
         writer.u32(self.avg_entry_len.to_bits());
 
         writer.len(self.commands.len())?;
@@ -387,7 +397,7 @@ mod tests {
                 false,
             ),
         ];
-        Index::new(42, commands, entries)
+        Index::new(42, "en", commands, entries)
     }
 
     fn temp_file(tag: &str) -> PathBuf {
@@ -448,7 +458,7 @@ mod tests {
         version[8] = 99;
         cases.push(version);
         let mut huge = good.clone();
-        huge[24..28].copy_from_slice(&u32::MAX.to_le_bytes());
+        huge[30..34].copy_from_slice(&u32::MAX.to_le_bytes());
         cases.push(huge);
 
         for (number, bytes) in cases.iter().enumerate() {

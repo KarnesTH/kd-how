@@ -180,7 +180,7 @@ impl App {
             Output::error(&Tr::get("error.data_dir"), "");
             return None;
         };
-        let indexer = Indexer::new(previous, full);
+        let indexer = Indexer::new(previous, full, Texts::get().german);
         let mut progress = Progress::new(
             &Tr::get("index.progress"),
             indexer.pending() as u64,
@@ -205,7 +205,7 @@ impl App {
             if let Some(index) = &installed
                 && index.command(&command).is_none()
                 && !Confirm::new(&Tr::with("add.not_installed", &[("name", &command)]), false)
-                .ask()?
+                    .ask()?
             {
                 return Ok(None);
             }

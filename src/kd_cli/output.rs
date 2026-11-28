@@ -12,7 +12,10 @@ impl Output {
     /// Prints the logo lines in bold accent, the subtitle muted below (skipped when empty) and an
     /// empty line.
     pub fn banner(logo: &[&str], subtitle: &str) {
-        let mut out: Vec<String> = logo.iter().map(|line| Style::paint(line, Theme::ACCENT, true)).collect();
+        let mut out: Vec<String> = logo
+            .iter()
+            .map(|line| Style::paint(line, Theme::ACCENT, true))
+            .collect();
         if !subtitle.is_empty() {
             out.push(Style::paint(subtitle, Theme::MUTED, false));
         }
@@ -25,7 +28,11 @@ impl Output {
         let width = Terminal::width().min(SECTION_WIDTH);
         let used = Text::width(title) + 4;
         let rest = if width > used + 3 { width - used } else { 3 };
-        let mut line = Style::paint(&format!("━━ {title} {}", "━".repeat(rest)), Theme::ACCENT, true);
+        let mut line = Style::paint(
+            &format!("━━ {title} {}", "━".repeat(rest)),
+            Theme::ACCENT,
+            true,
+        );
         if !detail.is_empty() {
             line += &format!("  {}", Style::paint(detail, Theme::MUTED, false));
         }
@@ -79,7 +86,10 @@ impl Output {
             Style::paint(text, Theme::TEXT, false)
         );
         if !detail.is_empty() {
-            line += &format!("  {}", Style::paint(&format!("({detail})"), Theme::MUTED, false));
+            line += &format!(
+                "  {}",
+                Style::paint(&format!("({detail})"), Theme::MUTED, false)
+            );
         }
         Terminal::write(&(line + "\n"));
     }
@@ -92,13 +102,23 @@ impl Output {
     /// Prints one detail line per row with the labels padded to the longest label plus two, at
     /// least to the label column.
     pub fn key_value(rows: &[(&str, &str)]) {
-        let width = rows.iter().map(|(key, _)| Text::width(key) + 2).fold(LABEL_WIDTH, usize::max);
-        let out: String = rows.iter().map(|(key, value)| Self::detail_line(key, value, width)).collect();
+        let width = rows
+            .iter()
+            .map(|(key, _)| Text::width(key) + 2)
+            .fold(LABEL_WIDTH, usize::max);
+        let out: String = rows
+            .iter()
+            .map(|(key, value)| Self::detail_line(key, value, width))
+            .collect();
         Terminal::write(&out);
     }
 
     fn status(mark: Mark, text: &str, detail: &str) -> String {
-        let mut line = format!("{} {}", Style::mark(mark), Style::paint(text, Theme::TEXT, false));
+        let mut line = format!(
+            "{} {}",
+            Style::mark(mark),
+            Style::paint(text, Theme::TEXT, false)
+        );
         if !detail.is_empty() {
             line += &format!("  {}", Style::paint(detail, Theme::MUTED, false));
         }

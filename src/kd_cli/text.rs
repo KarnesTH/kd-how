@@ -71,7 +71,11 @@ impl Text {
     /// Formats a number with one decimal, using a comma in German.
     pub fn decimal(value: f64) -> String {
         let out = format!("{value:.1}");
-        if Texts::get().german { out.replace('.', ",") } else { out }
+        if Texts::get().german {
+            out.replace('.', ",")
+        } else {
+            out
+        }
     }
 
     /// Formats a byte count as `B`, `KB`, `MB`, `GB` or `TB` with one decimal from KB on.
@@ -94,7 +98,11 @@ impl Text {
     /// Formats seconds as `m:ss` or `h:mm:ss`.
     pub fn duration(seconds: u64) -> String {
         let (hours, minutes, rest) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
-        if hours > 0 { format!("{hours}:{minutes:02}:{rest:02}") } else { format!("{minutes}:{rest:02}") }
+        if hours > 0 {
+            format!("{hours}:{minutes:02}:{rest:02}")
+        } else {
+            format!("{minutes}:{rest:02}")
+        }
     }
 
     /// Groups the digits in blocks of three with a space (German) or comma (English).

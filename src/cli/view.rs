@@ -59,6 +59,17 @@ impl View {
         }
     }
 
+    /// Prints the detail view of a command without hits: section with summary and the first
+    /// synopsis line as value, or the muted no page note.
+    pub fn overview(command: &CommandResult) {
+        Output::section(&command.name, &command.summary);
+        match &command.synopsis {
+            Some(synopsis) => Output::value(synopsis),
+            None if !command.documented => Output::muted(&Tr::get("result.no_page")),
+            None => {}
+        }
+    }
+
     /// Prints the own examples as section with count, one item per example with id and command,
     /// its description and a danger warning when needed.
     pub fn examples(examples: &[Example]) {

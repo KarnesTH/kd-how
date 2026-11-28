@@ -32,7 +32,10 @@ impl std::error::Error for PromptError {}
 
 impl Prompt {
     pub fn new(question: &str) -> Self {
-        Prompt { question: question.into(), drawn: 0 }
+        Prompt {
+            question: question.into(),
+            drawn: 0,
+        }
     }
 
     /// Checks for an interactive terminal and hides the cursor. Without a terminal the error is
@@ -50,7 +53,10 @@ impl Prompt {
     pub fn draw(&mut self, lines: &[String]) {
         self.clear();
         let width = Terminal::width().saturating_sub(1);
-        let out: Vec<String> = lines.iter().map(|line| Text::truncate(line, width)).collect();
+        let out: Vec<String> = lines
+            .iter()
+            .map(|line| Text::truncate(line, width))
+            .collect();
         Terminal::write(&out.join("\n"));
         self.drawn = lines.len();
     }
@@ -78,13 +84,22 @@ impl Prompt {
 
     /// `? question` with the question bold and a muted suffix (left out when empty).
     pub fn question_line(&self, suffix: &str) -> String {
-        let line = Style::paint("›", Theme::ACCENT, true) + " " + &Style::paint(&self.question, Theme::TEXT, true);
-        if suffix.is_empty() { line } else { line + " " + &Style::paint(suffix, Theme::MUTED, false) }
+        let line = Style::paint("›", Theme::ACCENT, true)
+            + " "
+            + &Style::paint(&self.question, Theme::TEXT, true);
+        if suffix.is_empty() {
+            line
+        } else {
+            line + " " + &Style::paint(suffix, Theme::MUTED, false)
+        }
     }
 
     /// `❯ ` in accent followed by `value` and a block cursor.
     pub fn input_line(value: &str) -> String {
-        Style::paint("❯", Theme::ACCENT, false) + " " + &Style::paint(value, Theme::TEXT, false) + &Style::inverse(" ")
+        Style::paint("❯", Theme::ACCENT, false)
+            + " "
+            + &Style::paint(value, Theme::TEXT, false)
+            + &Style::inverse(" ")
     }
 
     pub fn hint_line(hint: &str) -> String {
@@ -92,7 +107,11 @@ impl Prompt {
     }
 
     pub fn error_line(message: &str) -> String {
-        format!("{} {}", Style::mark(Mark::Error), Style::paint(message, Theme::ERROR, false))
+        format!(
+            "{} {}",
+            Style::mark(Mark::Error),
+            Style::paint(message, Theme::ERROR, false)
+        )
     }
 
     fn clear(&mut self) {

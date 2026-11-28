@@ -27,7 +27,12 @@ pub struct Input {
 
 impl Input {
     pub fn new(question: &str) -> Self {
-        Input { prompt: Prompt::new(question), default: String::new(), validator: None, pending_error: String::new() }
+        Input {
+            prompt: Prompt::new(question),
+            default: String::new(),
+            validator: None,
+            pending_error: String::new(),
+        }
     }
 
     /// Value used when Enter is pressed on an empty line, shown as `(value)` after the question.
@@ -78,12 +83,21 @@ impl Input {
         Ok(Self::expand(&value))
     }
 
-    fn read(&mut self, mode: Mode, min: i64, max: i64, directories_only: bool) -> Result<String, PromptError> {
+    fn read(
+        &mut self,
+        mode: Mode,
+        min: i64,
+        max: i64,
+        directories_only: bool,
+    ) -> Result<String, PromptError> {
         self.prompt.begin()?;
         let texts = Texts::get();
         let suffix = match mode {
             Mode::Number if self.default.is_empty() => format!("({min} {} {max})", texts.range_to),
-            Mode::Number => format!("({min} {} {max}, {} {})", texts.range_to, texts.standard, self.default),
+            Mode::Number => format!(
+                "({min} {} {max}, {} {})",
+                texts.range_to, texts.standard, self.default
+            ),
             Mode::Password => String::new(),
             _ if self.default.is_empty() => String::new(),
             _ => format!("({})", self.default),
@@ -93,8 +107,15 @@ impl Input {
         let mut candidates = String::new();
         let _raw = RawMode::new();
         loop {
-            let shown = if mode == Mode::Password { "•".repeat(buffer.chars().count()) } else { buffer.clone() };
-            let mut lines = vec![self.prompt.question_line(&suffix), Prompt::input_line(&shown)];
+            let shown = if mode == Mode::Password {
+                "•".repeat(buffer.chars().count())
+            } else {
+                buffer.clone()
+            };
+            let mut lines = vec![
+                self.prompt.question_line(&suffix),
+                Prompt::input_line(&shown),
+            ];
             if !error.is_empty() {
                 lines.push(Prompt::error_line(&error));
             }
@@ -116,13 +137,19 @@ impl Input {
                     error.clear();
                 }
                 KeyType::Up | KeyType::Down if mode == Mode::Number => {
-                    let source = if buffer.is_empty() { &self.default } else { &buffer };
+                    let source = if buffer.is_empty() {
+                        &self.default
+                    } else {
+                        &buffer
+                    };
                     let current = source.parse::<i64>().unwrap_or(min);
                     let step = if key.kind == KeyType::Up { 1 } else { -1 };
                     buffer = (current + step).clamp(min, max).to_string();
                     error.clear();
                 }
-                KeyType::Tab if mode == Mode::Path => candidates = Self::complete(&mut buffer, directories_only),
+                KeyType::Tab if mode == Mode::Path => {
+                    candidates = Self::complete(&mut buffer, directories_only)
+                }
                 KeyType::Space | KeyType::Char => {
                     let digit = key.text.chars().all(|c| c.is_ascii_digit());
                     let sign = key.text == "-" && buffer.is_empty() && min < 0;
@@ -134,12 +161,20 @@ impl Input {
                     candidates.clear();
                 }
                 KeyType::Enter => {
-                    let value = if buffer.is_empty() { self.default.clone() } else { buffer.clone() };
+                    let value = if buffer.is_empty() {
+                        self.default.clone()
+                    } else {
+                        buffer.clone()
+                    };
                     if let Some(problem) = self.check(mode, &value, min, max) {
                         error = problem;
                         continue;
                     }
-                    let answer = if mode == Mode::Password { "•".repeat(8) } else { value.clone() };
+                    let answer = if mode == Mode::Password {
+                        "•".repeat(8)
+                    } else {
+                        value.clone()
+                    };
                     self.prompt.succeed(&answer);
                     return Ok(value);
                 }
@@ -164,11 +199,14 @@ impl Input {
                 return Some(format!("{} {max}", texts.maximum));
             }
         }
-        self.validator.as_ref().and_then(|validator| validator(value))
+        self.validator
+            .as_ref()
+            .and_then(|validator| validator(value))
     }
 
     fn expand(value: &str) -> String {
-        let home = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default();
+        let home =
+            std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default();
         match value.strip_prefix('~') {
             Some(rest) => home + rest,
             None => value.to_string(),
@@ -177,7 +215,9 @@ impl Input {
 
     fn complete(buffer: &mut String, directories_only: bool) -> String {
         let expanded = Self::expand(buffer);
-        let cut = expanded.rfind(['/', MAIN_SEPARATOR]).map_or(0, |index| index + 1);
+        let cut = expanded
+            .rfind(['/', MAIN_SEPARATOR])
+            .map_or(0, |index| index + 1);
         let (directory, prefix) = expanded.split_at(cut);
         let Ok(entries) = fs::read_dir(if directory.is_empty() { "." } else { directory }) else {
             return String::new();
@@ -207,7 +247,12 @@ impl Input {
         if matches.len() == 1 {
             return String::new();
         }
-        let mut shown = matches.iter().take(MAX_CANDIDATES).cloned().collect::<Vec<_>>().join("   ");
+        let mut shown = matches
+            .iter()
+            .take(MAX_CANDIDATES)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("   ");
         if matches.len() > MAX_CANDIDATES {
             shown += &format!("   +{}", matches.len() - MAX_CANDIDATES);
         }

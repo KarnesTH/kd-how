@@ -49,7 +49,10 @@ const SHOW_CURSOR: &[u8] = b"\x1b[?25h";
 
 impl Key {
     fn of(kind: KeyType) -> Self {
-        Key { kind, text: String::new() }
+        Key {
+            kind,
+            text: String::new(),
+        }
     }
 }
 
@@ -77,7 +80,10 @@ impl Terminal {
         match COLOR_MODE.load(Ordering::Relaxed) {
             1 => true,
             2 => false,
-            _ => Self::is_terminal() && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty()),
+            _ => {
+                Self::is_terminal()
+                    && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
+            }
         }
     }
 
@@ -151,7 +157,9 @@ impl Terminal {
 impl RawMode {
     /// Switches stdin to unbuffered input without echo and signals. Restores it on drop.
     pub fn new() -> Self {
-        RawMode { state: sys::enable_raw() }
+        RawMode {
+            state: sys::enable_raw(),
+        }
     }
 }
 
@@ -318,7 +326,11 @@ mod sys {
 
     fn byte(timeout: Option<i32>) -> Option<u8> {
         if let Some(timeout) = timeout {
-            let mut fd = PollFd { fd: STDIN, events: POLLIN, revents: 0 };
+            let mut fd = PollFd {
+                fd: STDIN,
+                events: POLLIN,
+                revents: 0,
+            };
             if unsafe { poll(&mut fd, 1, timeout) } <= 0 {
                 return None;
             }
@@ -368,7 +380,12 @@ mod sys {
             9 => return Key::of(KeyType::Tab),
             10 | 13 => return Key::of(KeyType::Enter),
             27 => return escape(),
-            32 => return Key { kind: KeyType::Space, text: " ".into() },
+            32 => {
+                return Key {
+                    kind: KeyType::Space,
+                    text: " ".into(),
+                };
+            }
             8 | 127 => return Key::of(KeyType::Backspace),
             0..32 => return Key::of(KeyType::Unknown),
             _ => {}
@@ -386,7 +403,10 @@ mod sys {
                 None => break,
             }
         }
-        Key { kind: KeyType::Char, text: String::from_utf8_lossy(&bytes).into_owned() }
+        Key {
+            kind: KeyType::Char,
+            text: String::from_utf8_lossy(&bytes).into_owned(),
+        }
     }
 }
 
@@ -422,8 +442,17 @@ mod sys {
         fn SetConsoleMode(handle: *mut c_void, mode: u32) -> i32;
         fn SetConsoleOutputCP(page: u32) -> i32;
         fn GetConsoleScreenBufferInfo(handle: *mut c_void, info: *mut BufferInfo) -> i32;
-        fn SetConsoleCtrlHandler(handler: Option<unsafe extern "system" fn(u32) -> i32>, add: i32) -> i32;
-        fn WriteConsoleA(handle: *mut c_void, buffer: *const u8, count: u32, written: *mut u32, reserved: *mut c_void) -> i32;
+        fn SetConsoleCtrlHandler(
+            handler: Option<unsafe extern "system" fn(u32) -> i32>,
+            add: i32,
+        ) -> i32;
+        fn WriteConsoleA(
+            handle: *mut c_void,
+            buffer: *const u8,
+            count: u32,
+            written: *mut u32,
+            reserved: *mut c_void,
+        ) -> i32;
     }
 
     unsafe extern "C" {
@@ -449,7 +478,12 @@ mod sys {
         unsafe { SetConsoleOutputCP(CP_UTF8) };
         for handle in [STDOUT, STDERR] {
             if let Some(value) = mode(handle) {
-                unsafe { SetConsoleMode(GetStdHandle(handle), value | ENABLE_VIRTUAL_TERMINAL_PROCESSING) };
+                unsafe {
+                    SetConsoleMode(
+                        GetStdHandle(handle),
+                        value | ENABLE_VIRTUAL_TERMINAL_PROCESSING,
+                    )
+                };
             }
         }
     }
@@ -458,7 +492,13 @@ mod sys {
         if CURSOR_HIDDEN.load(Ordering::SeqCst) {
             let mut written = 0u32;
             unsafe {
-                WriteConsoleA(GetStdHandle(STDOUT), SHOW_CURSOR.as_ptr(), SHOW_CURSOR.len() as u32, &mut written, std::ptr::null_mut())
+                WriteConsoleA(
+                    GetStdHandle(STDOUT),
+                    SHOW_CURSOR.as_ptr(),
+                    SHOW_CURSOR.len() as u32,
+                    &mut written,
+                    std::ptr::null_mut(),
+                )
             };
         }
         0
@@ -499,9 +539,15 @@ mod sys {
             9 => Key::of(KeyType::Tab),
             13 => Key::of(KeyType::Enter),
             27 => Key::of(KeyType::Escape),
-            32 => Key { kind: KeyType::Space, text: " ".into() },
+            32 => Key {
+                kind: KeyType::Space,
+                text: " ".into(),
+            },
             0..32 => Key::of(KeyType::Unknown),
-            _ => Key { kind: KeyType::Char, text: String::from_utf16_lossy(&[first]) },
+            _ => Key {
+                kind: KeyType::Char,
+                text: String::from_utf16_lossy(&[first]),
+            },
         }
     }
 }

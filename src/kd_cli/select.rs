@@ -12,7 +12,10 @@ pub struct Select {
 
 impl Select {
     pub fn new(question: &str, choices: Vec<Choice>) -> Self {
-        Select { list: ChoicePrompt::new(question, choices), initial: 0 }
+        Select {
+            list: ChoicePrompt::new(question, choices),
+            initial: 0,
+        }
     }
 
     /// Index the cursor starts on.
@@ -39,9 +42,18 @@ impl Select {
         let _raw = RawMode::new();
         loop {
             let mut lines = vec![self.list.prompt.question_line("")];
-            lines.extend(self.list.rows(&all, cursor, |_, _| String::new(), |index, current| {
-                Style::paint(&self.list.choices[index].label, if current { Theme::ACCENT } else { Theme::TEXT }, current)
-            }));
+            lines.extend(self.list.rows(
+                &all,
+                cursor,
+                |_, _| String::new(),
+                |index, current| {
+                    Style::paint(
+                        &self.list.choices[index].label,
+                        if current { Theme::ACCENT } else { Theme::TEXT },
+                        current,
+                    )
+                },
+            ));
             lines.extend([String::new(), Prompt::hint_line(Texts::get().select_hint)]);
             self.list.prompt.draw(&lines);
             match Terminal::read_key().kind {

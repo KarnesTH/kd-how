@@ -13,9 +13,10 @@ const B: f32 = 0.75;
 const BOOST_OWN: f32 = 1.5;
 const BOOST_EXAMPLE: f32 = 1.3;
 const BOOST_OPTION: f32 = 1.0;
-const BOOST_SUMMARY: f32 = 0.8;
+const BOOST_SUMMARY: f32 = 1.2;
 const NAME_BONUS: f32 = 2.0;
 const OTHERS_WEIGHT: f32 = 0.3;
+const OTHERS_COUNTED: usize = 2;
 const HITS_PER_COMMAND: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,7 +78,7 @@ impl<'a> Search<'a> {
 
     /// Normalizes the query, scores index entries and own examples with BM25, groups them by
     /// command and returns the best `limit` commands. With `only` just entries of that command
-    /// are scored. A command scores its best entry plus 0.3 times the sum of its other entries,
+    /// are scored. A command scores its best entry plus 0.3 times its next two entries,
     /// plus 2.0 when a word of the query itself (not a synonym) equals the stemmed command name.
     /// Commands without man page only appear when a query word names them. Each command carries its top
     /// 3 non summary hits by score, and its first synopsis line when none of them is an example.
@@ -191,7 +192,7 @@ impl<'a> Search<'a> {
             .map(|(name, mut group)| {
                 group.scores.sort_by(|a, b| b.total_cmp(a));
                 let best = group.scores.first().copied().unwrap_or(0.0);
-                let others: f32 = group.scores.iter().skip(1).sum();
+                let others: f32 = group.scores.iter().skip(1).take(OTHERS_COUNTED).sum();
                 let score =
                     best + OTHERS_WEIGHT * others + if group.named { NAME_BONUS } else { 0.0 };
                 group.hits.sort_by(|a, b| b.score.total_cmp(&a.score));
@@ -309,7 +310,7 @@ mod tests {
             Entry::new(3, EntryKind::Option, "-d exdir", "An optional directory to which to extract files.", false),
             Entry::new(3, EntryKind::Example, "unzip -j letters", "To extract all members of letters.zip into the current directory only", false),
         ]);
-        Index::new(1, commands, entries)
+        Index::new(1, "en", commands, entries)
     }
 
     fn names(result: &SearchResult) -> Vec<&str> {
@@ -356,7 +357,7 @@ mod tests {
         });
         let mut entries = index.entries.clone();
         entries.push(Entry::new(4, EntryKind::Summary, "dir", "", false));
-        let index = Index::new(1, commands, entries);
+        let index = Index::new(1, "en", commands, entries);
         let result = Search::new(&index, &synonyms, &[]).run("ordner extrahieren", 5, None);
         assert_eq!(names(&result)[0], "unzip");
         assert!(!names(&result).contains(&"dir"));
