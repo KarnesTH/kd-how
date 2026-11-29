@@ -54,7 +54,6 @@
     "should",
     "so",
     "some",
-    "such",
     "than",
     "that",
     "the",
@@ -84,5 +83,33 @@
     "would",
     "you",
     "your"
-  ]
+  ],
+  "danger": {
+    "actions": [
+      "remove",
+      "delete",
+      "overwrite",
+      "destroy",
+      "erase",
+      "wipe",
+      "shred",
+      "unlink",
+      "truncate"
+    ],
+    "objects": [
+      "file",
+      "directory",
+      "folder",
+      "filesystem",
+      "partition",
+      "device",
+      "disk",
+      "content",
+      "data"
+    ],
+    "safe": [
+      "stdout",
+      "standard output"
+    ]
+  }
 }

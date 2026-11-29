@@ -1,15 +1,21 @@
 use std::collections::HashSet;
 
-const SUFFIXES: &[&str] = &["ing", "ern", "ed", "en", "er", "es", "e", "n", "s", "t"];
+const SUFFIXES: &[&str] = &["ing", "ern", "ed", "en", "er", "es", "e", "n", "s"];
 const MIN_STEM: usize = 3;
 const MIN_WORD: usize = 2;
 const SIMILAR_WORD: f32 = 0.5;
 const MIN_TYPO: usize = 4;
+const MIN_COMPOUND: usize = 8;
+const MIN_FIRST_PART: usize = 4;
+const MIN_LAST_PART: usize = 3;
+const JOINTS: &[&str] = &["", "s", "e", "es", "en", "n"];
 
 pub struct Question {
     pub native: Vec<String>,
     pub english: Vec<String>,
     pub concepts: Vec<Vec<String>>,
+    pub paths: Vec<String>,
+    pub texts: Vec<String>,
 }
 
 pub struct Parser {
@@ -40,12 +46,16 @@ impl Parser {
         }
     }
 
-    /// Tokens of a question: quoted text, paths, `~` names and URLs are skipped, the rest
+    /// Reads a question. Quoted text, and paths, `~` names, URLs and file names (`name.ext`)
+    /// are its values for the command line. Tokens: quoted text, paths, `~` names and URLs are
+    /// skipped, file names give only their extension, the rest
     /// becomes the native stems without stopwords. The English tokens are the native stems
     /// plus, for every stem that matches a translation exactly or as a typo (see `similar`),
     /// its English stems. Each native stem with its translations forms one concept.
     pub fn question(&self, input: &str) -> Question {
         let mut words = String::new();
+        let mut paths = Vec::new();
+        let mut texts = Vec::new();
         for (piece, quoted) in Self::split(input) {
             let lower = piece.to_lowercase();
             let skipped = quoted
@@ -53,7 +63,18 @@ impl Parser {
                 || piece.starts_with('~')
                 || lower.starts_with("http:")
                 || lower.starts_with("https:");
-            if !skipped {
+            let file = Self::is_file_name(&piece);
+            if quoted {
+                texts.push(piece.clone());
+            } else if skipped || file {
+                paths.push(piece.trim_end_matches([',', ';', '?', '!']).to_string());
+            }
+            if file && !skipped {
+                if let Some((_, extension)) = piece.rsplit_once('.') {
+                    words.push_str(extension);
+                    words.push(' ');
+                }
+            } else if !skipped {
                 words.push_str(&piece);
                 words.push(' ');
             }
@@ -85,6 +106,8 @@ impl Parser {
             native,
             english,
             concepts,
+            paths,
+            texts,
         }
     }
 
@@ -102,7 +125,7 @@ impl Parser {
     }
 
     /// Lowercase word to stem: a trailing `ies` becomes `y`; otherwise the first matching suffix
-    /// of `SUFFIXES` is removed as long as one matches and at least 3 characters remain.
+    /// of `SUFFIXES` (longer ones first) is removed once when at least 3 characters remain.
     pub fn stem(word: &str) -> String {
         let mut chars: Vec<char> = word.chars().collect();
         if chars.len() > MIN_STEM && chars.ends_with(&['i', 'e', 's']) {
@@ -110,27 +133,32 @@ impl Parser {
             chars.push('y');
             return chars.into_iter().collect();
         }
-        'strip: loop {
-            for suffix in SUFFIXES {
-                let suffix: Vec<char> = suffix.chars().collect();
-                if chars.ends_with(&suffix) && chars.len() - suffix.len() >= MIN_STEM {
-                    chars.truncate(chars.len() - suffix.len());
-                    continue 'strip;
-                }
+        for suffix in SUFFIXES {
+            let suffix: Vec<char> = suffix.chars().collect();
+            if chars.ends_with(&suffix) && chars.len() - suffix.len() >= MIN_STEM {
+                chars.truncate(chars.len() - suffix.len());
+                break;
             }
-            break;
         }
         chars.into_iter().collect()
     }
 
-    /// Lowercases the text, writes `ß` as `ss` and drops the dots of `ä`, `ö` and `ü`, so
+    /// A file name has a dot with a letter or digit on both sides (`backup.tar.gz`, `a.txt`).
+    fn is_file_name(piece: &str) -> bool {
+        let chars: Vec<char> = piece.chars().collect();
+        chars.windows(3).any(|window| {
+            window[1] == '.' && window[0].is_alphanumeric() && window[2].is_alphanumeric()
+        })
+    }
+
+    /// Lowercases the text and writes `ß` as `ss` and `ä`, `ö`, `ü` as `ae`, `oe`, `ue`, so
     /// words typed without umlauts still match.
     fn normalize(text: &str) -> String {
         text.to_lowercase()
             .replace('ß', "ss")
-            .replace('ä', "a")
-            .replace('ö', "o")
-            .replace('ü', "u")
+            .replace('ä', "ae")
+            .replace('ö', "oe")
+            .replace('ü', "ue")
     }
 
     /// Splits at whitespace; text in double or single quotes stays one piece and is marked as
@@ -160,6 +188,45 @@ impl Parser {
         }
         pieces
     }
+}
+
+/// Splits a compound (at least 8 characters) into stems of the vocabulary: a first part of at
+/// least 4 characters whose stem is known, then, after an optional joint (`s`, `e`, `es`, `en`,
+/// `n`), a rest of at least 3 characters whose stem is known or that splits again. Longer first
+/// parts are tried first; no split gives an empty list.
+pub fn split_compound(word: &str, vocabulary: &HashSet<String>) -> Vec<String> {
+    let chars: Vec<char> = word.chars().collect();
+    if chars.len() < MIN_COMPOUND {
+        return Vec::new();
+    }
+    split_rest(&chars, vocabulary)
+}
+
+fn split_rest(chars: &[char], vocabulary: &HashSet<String>) -> Vec<String> {
+    for cut in (MIN_FIRST_PART..=chars.len().saturating_sub(MIN_LAST_PART)).rev() {
+        let first = Parser::stem(&chars[..cut].iter().collect::<String>());
+        if !vocabulary.contains(&first) {
+            continue;
+        }
+        for joint in JOINTS {
+            let joint: Vec<char> = joint.chars().collect();
+            let Some(rest) = chars[cut..].strip_prefix(joint.as_slice()) else {
+                continue;
+            };
+            if rest.len() < MIN_LAST_PART {
+                continue;
+            }
+            let last = Parser::stem(&rest.iter().collect::<String>());
+            if vocabulary.contains(&last) {
+                return vec![first, last];
+            }
+            let parts = split_rest(rest, vocabulary);
+            if !parts.is_empty() {
+                return std::iter::once(first).chain(parts).collect();
+            }
+        }
+    }
+    Vec::new()
 }
 
 /// Checks whether two words are the same or one is a typo of the other: one edit (insert,
@@ -234,17 +301,17 @@ mod tests {
     fn stems_meet_across_inflections() {
         assert_eq!(Parser::stem("sorted"), Parser::stem("sorting"));
         assert_eq!(Parser::stem("dateien"), Parser::stem("datei"));
-        assert_eq!(Parser::stem("sortiert"), Parser::stem("sortieren"));
+        assert_eq!(Parser::stem("sortieren"), Parser::stem("sortierer"));
         let parser = parser();
-        assert_eq!(parser.text("löschen"), parser.text("loschen"));
+        assert_eq!(parser.text("löschen"), parser.text("loeschen"));
         assert_eq!(Parser::stem("directories"), "directory");
     }
 
     #[test]
     fn adds_translations_also_for_inflected_words() {
         let question = parser().question("die Dateien sortiert");
-        assert_eq!(question.native, ["datei", "sorti"]);
-        assert!(question.english.contains(&"sor".to_string()));
+        assert_eq!(question.native, ["datei", "sortiert"]);
+        assert!(question.english.contains(&"sort".to_string()));
         assert!(question.english.contains(&"fil".to_string()));
         assert_eq!(question.concepts[0], ["datei", "fil"]);
     }
@@ -253,8 +320,30 @@ mod tests {
     fn skips_paths_quotes_and_urls() {
         let question =
             parser().question("sortieren /var/log \"zwei worte\" https://example.com ~/x");
-        assert_eq!(question.native, ["sorti"]);
-        assert_eq!(question.english, ["sorti", "sor"]);
+        assert_eq!(question.native, ["sortier"]);
+        assert_eq!(question.paths, ["/var/log", "https://example.com", "~/x"]);
+        assert_eq!(question.texts, ["zwei worte"]);
+        assert_eq!(question.english, ["sortier", "sort"]);
+        let file = parser().question("backup.zip, entpacken");
+        assert_eq!(file.paths, ["backup.zip"]);
+        assert_eq!(file.native, ["zip", "entpack"]);
+    }
+
+    #[test]
+    fn splits_compounds_into_known_words() {
+        let vocabulary: HashSet<String> = ["datei", "modu", "bit", "speich", "platz", "dienst"]
+            .iter()
+            .map(|word| word.to_string())
+            .collect();
+        assert_eq!(
+            split_compound("dateimodusbit", &vocabulary),
+            ["datei", "modu", "bit"]
+        );
+        assert_eq!(
+            split_compound("speicherplatz", &vocabulary),
+            ["speich", "platz"]
+        );
+        assert!(split_compound("dienstag", &vocabulary).is_empty());
     }
 
     #[test]

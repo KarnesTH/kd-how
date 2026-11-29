@@ -24,15 +24,20 @@
     "choose": "Which one fits?"
   },
   "choice": {
-    "none": "None of these"
+    "none": "None of these",
+    "none_hint": "look for more suggestions",
+    "explain": "On the left is the command, on the right what the program is for and what the option does. If nothing fits, pick \"None of these\", then how keeps looking and remembers it."
   },
   "answer": {
     "choices": "These fit best:",
     "unknown": "I did not understand that.",
     "hint": "Describe the task, for example \"sort files\" or \"extract zip\".",
-    "exhausted": "I have no more matching entries.",
+    "exhausted": "I have no more matching entries. Try other words.",
     "english": "This manual page exists only in English",
-    "more": "More"
+    "more": "More",
+    "placeholders": "Replace {{names}} with your own values.",
+    "and": "and",
+    "danger": "Caution: this command deletes or overwrites data. Check it before you run it."
   },
   "history": {
     "forgotten": "Learned choices deleted",
@@ -53,5 +58,12 @@
   "manual": {
     "reading": "Reading manual pages",
     "read": "{{pages}} manual pages read"
+  },
+  "intro": {
+    "title": "how · find Linux commands",
+    "text": "Describe in your own words what you want to do, for example \"sort files\" or \"delete /tmp/old\". how searches the manuals (man pages) of your system for matching commands."
+  },
+  "spinner": {
+    "loading": "Getting permit A38 …"
   }
 }

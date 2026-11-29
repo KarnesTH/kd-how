@@ -171,7 +171,6 @@
     ],
     "vergleichen": [
       "compare",
-      "diff",
       "unterschied"
     ],
     "unterschied": [
@@ -200,7 +199,8 @@
     ],
     "ordner": [
       "directory",
-      "folder"
+      "folder",
+      "verzeichnis"
     ],
     "unterordner": [
       "subdirectory",
@@ -253,10 +253,7 @@
     ],
     "suchen": [
       "search",
-      "find",
-      "grep",
-      "pattern",
-      "muster"
+      "find"
     ],
     "finden": [
       "find",
@@ -296,7 +293,8 @@
       "display",
       "print",
       "list",
-      "ausgeben"
+      "ausgeben",
+      "darstellen"
     ],
     "zeigen": [
       "show",
@@ -316,7 +314,9 @@
     ],
     "inhalt": [
       "content",
-      "contents"
+      "contents",
+      "ausgeben",
+      "verketten"
     ],
     "lesen": [
       "read"
@@ -335,7 +335,9 @@
       "modify"
     ],
     "größe": [
-      "size"
+      "size",
+      "platzverbrauch",
+      "platz"
     ],
     "gross": [
       "large",
@@ -482,7 +484,15 @@
       "login"
     ],
     "ausführbar": [
-      "executable"
+      "executable",
+      "execute",
+      "ausführen",
+      "ausführung",
+      "berechtigung",
+      "rechte",
+      "modus",
+      "permission",
+      "mode"
     ],
     "lesbar": [
       "readable"
@@ -661,7 +671,8 @@
     ],
     "protokoll": [
       "log",
-      "protocol"
+      "protocol",
+      "journal"
     ],
     "logdatei": [
       "log"
@@ -975,6 +986,57 @@
       "open",
       "listening",
       "listen"
+    ],
+    "log": [
+      "log",
+      "protokoll",
+      "journal"
+    ],
+    "logs": [
+      "log",
+      "protokoll",
+      "journal"
+    ],
+    "laufend": [
+      "running",
+      "aktuell",
+      "run"
+    ],
+    "aktuell": [
+      "current",
+      "aktuell"
+    ],
+    "machen": [
+      "set",
+      "change",
+      "ändern",
+      "setzen"
+    ]
+  },
+  "danger": {
+    "actions": [
+      "entfernen",
+      "löschen",
+      "überschreiben",
+      "vernichten",
+      "zerstören",
+      "formatieren",
+      "unwiderruflich"
+    ],
+    "objects": [
+      "datei",
+      "verzeichnis",
+      "ordner",
+      "dateisystem",
+      "partition",
+      "gerät",
+      "datenträger",
+      "festplatte",
+      "inhalt",
+      "daten"
+    ],
+    "safe": [
+      "standardausgabe"
     ]
   }
 }

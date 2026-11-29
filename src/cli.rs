@@ -1,8 +1,10 @@
+use std::thread::{self, JoinHandle};
+
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{ArgAction, CommandFactory, Parser};
 use lingua_i18n_rs::prelude::*;
 
-use crate::core::manual::{Kind, Manual};
+use crate::core::manual::Manual;
 use crate::core::storage::{Config, Learned, Storage};
 use crate::core::{Answer, Finder, Outcome};
 use crate::kd_cli::bar::BarStyle;
@@ -13,7 +15,9 @@ use crate::kd_cli::output::Output;
 use crate::kd_cli::progress::{Progress, ProgressUnit};
 use crate::kd_cli::prompt::PromptError;
 use crate::kd_cli::select::Select;
+use crate::kd_cli::spinner::Spinner;
 use crate::kd_cli::terminal::Terminal;
+use crate::kd_cli::text::Text;
 use crate::kd_cli::texts::Texts;
 
 const LANGUAGES: &[(&str, &str)] = &[
@@ -23,7 +27,9 @@ const LANGUAGES: &[(&str, &str)] = &[
 const EXIT_OK: i32 = 0;
 const EXIT_ERROR: i32 = 1;
 const EXIT_ARGS: i32 = 2;
-const HINT_LENGTH: usize = 70;
+const HINT_MARGIN: usize = 8;
+const MIN_HINT: usize = 20;
+const PARAGRAPH_WIDTH: usize = 72;
 
 #[derive(Parser)]
 #[command(name = "how", disable_help_flag = true, disable_version_flag = true)]
@@ -133,21 +139,20 @@ impl Cli {
                 Vec::new()
             }
         };
-        let finder = match Finder::new(manual, history) {
-            Ok(finder) => finder,
-            Err(detail) => {
-                Output::error(&tw("error.data", &[("detail", &detail)]), "");
-                return EXIT_ERROR;
-            }
-        };
+        let loader = thread::spawn(move || Finder::new(manual, history));
 
         if self.args.words.is_empty() {
-            return match self.interactive(&finder) {
+            return match self.interactive(loader) {
                 Ok(()) => EXIT_OK,
                 Err(_) => EXIT_ERROR,
             };
         }
+        let spinner = Spinner::new(&t("spinner.loading"));
+        let Some(finder) = Self::finder(loader) else {
+            return EXIT_ERROR;
+        };
         let (outcome, _) = finder.ask(&self.args.words.join(" "), self.limit(), &[]);
+        drop(spinner);
         match outcome {
             Outcome::Sure(answer) => Self::show(&answer),
             Outcome::Choices(answers) => {
@@ -157,6 +162,21 @@ impl Cli {
             Outcome::Unknown => Output::info(&t("answer.unknown"), &t("answer.hint")),
         }
         EXIT_OK
+    }
+
+    /// Waits for the finder built in the background; prints the error when it failed.
+    fn finder(loader: JoinHandle<Result<Finder, String>>) -> Option<Finder> {
+        match loader.join() {
+            Ok(Ok(finder)) => Some(finder),
+            Ok(Err(detail)) => {
+                Output::error(&tw("error.data", &[("detail", &detail)]), "");
+                None
+            }
+            Err(_) => {
+                Output::error(&tw("error.data", &[("detail", "")]), "");
+                None
+            }
+        }
     }
 
     /// Loads the manual of the installed commands in the user's language. A cached manual with
@@ -196,16 +216,27 @@ impl Cli {
         Some(manual)
     }
 
-    /// Asks one question. A sure answer is shown directly. Otherwise the user picks one of the
-    /// choices, which is remembered and shown, or "none of these", which remembers all shown
-    /// choices as rejected and asks again without them until nothing is left. A prompt error is
-    /// already printed by kd-ui.
-    fn interactive(&self, finder: &Finder) -> Result<(), PromptError> {
+    /// Shows title and introduction, then asks one question while the finder is still being
+    /// built; a spinner runs when it is not ready yet. A sure answer is shown directly.
+    /// Otherwise the user picks one of the choices (explained before the first ones), which is
+    /// remembered and shown, or "none of these", which remembers all shown choices as rejected
+    /// and asks again without them until nothing is left. A prompt error is already printed by
+    /// kd-ui.
+    fn interactive(&self, loader: JoinHandle<Result<Finder, String>>) -> Result<(), PromptError> {
+        Output::section(&t("intro.title"), "");
+        Self::paragraph(&t("intro.text"));
+        Terminal::write("\n");
         let input = match Input::new(&t("prompt.query")).text() {
             Ok(input) => input,
             Err(PromptError::Aborted) => return Ok(()),
             Err(error) => return Err(error),
         };
+        let spinner = (!loader.is_finished()).then(|| Spinner::new(&t("spinner.loading")));
+        let Some(finder) = Self::finder(loader) else {
+            return Err(PromptError::Aborted);
+        };
+        drop(spinner);
+
         let mut rejected: Vec<(String, String)> = Vec::new();
         loop {
             let (outcome, tokens) = finder.ask(&input, self.limit(), &rejected);
@@ -225,11 +256,31 @@ impl Cli {
                 Outcome::Choices(answers) => answers,
             };
 
+            if rejected.is_empty() {
+                Terminal::write("\n");
+                Self::paragraph(&t("choice.explain"));
+                Terminal::write("\n");
+            }
+            let label_width = answers
+                .iter()
+                .map(|answer| Text::width(&answer.command_line))
+                .max()
+                .unwrap_or(0);
+            let hint_width = Terminal::width()
+                .saturating_sub(label_width + HINT_MARGIN)
+                .max(MIN_HINT);
             let mut choices: Vec<Choice> = answers
                 .iter()
-                .map(|answer| Choice::new(&Self::label(answer), &Self::hint(&answer.text)))
+                .map(|answer| {
+                    let hint = if answer.title == answer.summary {
+                        format!("{}: {}", answer.command, answer.summary)
+                    } else {
+                        format!("{}: {} · {}", answer.command, answer.summary, answer.title)
+                    };
+                    Choice::new(&answer.command_line, &Text::truncate(&hint, hint_width))
+                })
                 .collect();
-            choices.push(t("choice.none").as_str().into());
+            choices.push(Choice::new(&t("choice.none"), &t("choice.none_hint")));
             let index = match Select::new(&t("prompt.choose"), choices).run() {
                 Ok(index) => index,
                 Err(PromptError::Aborted) => return Ok(()),
@@ -268,40 +319,63 @@ impl Cli {
         }
     }
 
-    /// Prints command and summary as title, the entry line, its text from the manual page, a
-    /// note when the page exists only in English and where to read more.
+    /// Prints command and summary as title, the command line, a warning for dangerous commands,
+    /// the manual text, which
+    /// placeholders to replace, a note when the page exists only in English and where to read
+    /// more.
     fn show(answer: &Answer) {
         Output::section(&format!("{} · {}", answer.command, answer.summary), "");
-        Output::value(&answer.line);
+        Output::value(&answer.command_line);
+        if answer.danger {
+            Output::warn(&t("answer.danger"), "");
+            Terminal::write("\n");
+        }
         if !answer.text.is_empty() {
-            Output::note(&answer.text, "");
+            Self::paragraph(&answer.text);
+        }
+        if let Some((last, first)) = answer.placeholders.split_last() {
+            if !answer.text.is_empty() {
+                Terminal::write("\n");
+            }
+            let names = if first.is_empty() {
+                last.clone()
+            } else {
+                format!("{} {} {last}", first.join(", "), t("answer.and"))
+            };
+            Self::paragraph(&tw("answer.placeholders", &[("names", &names)]));
         }
         if answer.english && Texts::get().german {
+            Terminal::write("\n");
             Output::info(&t("answer.english"), "");
         }
+        Terminal::write("\n");
         Output::detail(
             &t("answer.more"),
             &format!("man {} {}", answer.section, answer.command),
         );
     }
 
-    /// The select label: options with their command in front, synopsis and example lines as
-    /// they are.
-    fn label(answer: &Answer) -> String {
-        match answer.kind {
-            Kind::Option => format!("{}  {}", answer.command, answer.line),
-            Kind::Synopsis | Kind::Example => answer.line.clone(),
+    /// Prints the text muted and wrapped at word boundaries to the terminal width (at most 72
+    /// columns).
+    fn paragraph(text: &str) {
+        let width = Terminal::width()
+            .min(PARAGRAPH_WIDTH)
+            .saturating_sub(2)
+            .max(20);
+        let mut line = String::new();
+        for word in text.split_whitespace() {
+            if !line.is_empty() && Text::width(&line) + 1 + Text::width(word) > width {
+                Output::muted(&line);
+                line.clear();
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
         }
-    }
-
-    /// The first sentence of the text, cut after 70 characters.
-    fn hint(text: &str) -> String {
-        let sentence = text.split(". ").next().unwrap_or_default();
-        if sentence.chars().count() <= HINT_LENGTH {
-            return sentence.to_string();
+        if !line.is_empty() {
+            Output::muted(&line);
         }
-        let cut: String = sentence.chars().take(HINT_LENGTH).collect();
-        format!("{} …", cut.trim_end())
     }
 
     fn limit(&self) -> usize {

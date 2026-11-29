@@ -1,15 +1,37 @@
 use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasherDefault, Hasher};
 
 use super::fnv;
 
 const DIMENSIONS: u64 = 1 << 20;
 const TRIGRAM_WEIGHT: f32 = 0.3;
 
-pub type Vector = HashMap<u64, f32>;
+pub type Vector = HashMap<u64, f32, Dimensions>;
+type Dimensions = BuildHasherDefault<DimensionHasher>;
+
+/// Hasher for dimensions: they are FNV hashes already, so the value is used as it is.
+#[derive(Default)]
+pub struct DimensionHasher(u64);
+
+impl Hasher for DimensionHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for byte in bytes {
+            self.0 = (self.0 << 8) | u64::from(*byte);
+        }
+    }
+
+    fn write_u64(&mut self, value: u64) {
+        self.0 = value;
+    }
+}
 
 pub struct VectorStore {
     vectors: Vec<Vector>,
-    idf: HashMap<u64, f32>,
+    idf: Vector,
     words: HashSet<String>,
     unknown: f32,
 }
@@ -22,14 +44,14 @@ impl VectorStore {
             .iter()
             .map(|tokens| Self::features(tokens))
             .collect();
-        let mut document_frequency: HashMap<u64, f32> = HashMap::new();
+        let mut document_frequency = Vector::default();
         for features in &raw {
             for dimension in features.keys() {
                 *document_frequency.entry(*dimension).or_insert(0.0) += 1.0;
             }
         }
         let count = documents.len().max(1) as f32;
-        let idf: HashMap<u64, f32> = document_frequency
+        let idf: Vector = document_frequency
             .into_iter()
             .map(|(dimension, frequency)| (dimension, (1.0 + count / frequency).ln()))
             .collect();
@@ -61,21 +83,51 @@ impl VectorStore {
             .sum()
     }
 
+    /// Similarity of concepts (each a list of alternative words) with document `index`: per
+    /// concept the highest weight of its words in the document, summed and divided by the
+    /// square root of the number of concepts.
+    pub fn concept_similarity(&self, concepts: &[Vec<String>], index: usize) -> f32 {
+        if concepts.is_empty() {
+            return 0.0;
+        }
+        let document = &self.vectors[index];
+        let sum: f32 = concepts
+            .iter()
+            .map(|concept| {
+                concept
+                    .iter()
+                    .filter_map(|word| document.get(&Self::hash(word.as_bytes())))
+                    .copied()
+                    .fold(0.0, f32::max)
+            })
+            .sum();
+        sum / (concepts.len() as f32).sqrt()
+    }
+
     /// Checks whether any document contains the token.
     pub fn knows(&self, token: &str) -> bool {
         self.words.contains(token)
     }
 
+    /// Hashes every token and the character trigrams of `^token$` (as `#` plus the trigram)
+    /// into dimensions with their weights.
     fn features(tokens: &[String]) -> Vector {
-        let mut features = HashMap::new();
+        let mut features = Vector::default();
+        let mut chars = Vec::new();
         for token in tokens {
-            *features.entry(Self::hash(token)).or_insert(0.0) += 1.0;
-            let chars: Vec<char> = format!("^{token}$").chars().collect();
+            *features.entry(Self::hash(token.as_bytes())).or_insert(0.0) += 1.0;
+            chars.clear();
+            chars.push('^');
+            chars.extend(token.chars());
+            chars.push('$');
             for window in chars.windows(3) {
-                let trigram: String = window.iter().collect();
-                *features
-                    .entry(Self::hash(&format!("#{trigram}")))
-                    .or_insert(0.0) += TRIGRAM_WEIGHT;
+                let mut bytes = [0u8; 13];
+                bytes[0] = b'#';
+                let mut length = 1;
+                for c in window {
+                    length += c.encode_utf8(&mut bytes[length..]).len();
+                }
+                *features.entry(Self::hash(&bytes[..length])).or_insert(0.0) += TRIGRAM_WEIGHT;
             }
         }
         features
@@ -83,7 +135,7 @@ impl VectorStore {
 
     /// Multiplies counts with their IDF (`unknown` for dimensions no document has) and scales
     /// the vector to length 1.
-    fn weigh(features: Vector, idf: &HashMap<u64, f32>, unknown: f32) -> Vector {
+    fn weigh(features: Vector, idf: &Vector, unknown: f32) -> Vector {
         let mut vector: Vector = features
             .into_iter()
             .map(|(dimension, count)| {
@@ -104,9 +156,9 @@ impl VectorStore {
         vector
     }
 
-    /// FNV-1a hash of the text, reduced to `DIMENSIONS`.
-    fn hash(text: &str) -> u64 {
-        fnv(text.as_bytes()) % DIMENSIONS
+    /// FNV-1a hash of the bytes, reduced to `DIMENSIONS`.
+    fn hash(bytes: &[u8]) -> u64 {
+        fnv(bytes) % DIMENSIONS
     }
 }
 

@@ -24,15 +24,20 @@
     "choose": "Was davon passt?"
   },
   "choice": {
-    "none": "Nichts davon"
+    "none": "Nichts davon",
+    "none_hint": "weitere Vorschläge suchen",
+    "explain": "Links steht der Befehl, rechts wofür das Programm da ist und was die Option bewirkt. Passt nichts, wähle „Nichts davon“, dann sucht how weiter und merkt sich das."
   },
   "answer": {
     "choices": "Das passt am ehesten:",
     "unknown": "Das habe ich nicht verstanden.",
     "hint": "Beschreib die Aufgabe, zum Beispiel „Dateien sortieren“ oder „zip entpacken“.",
-    "exhausted": "Mehr passende Einträge habe ich nicht.",
+    "exhausted": "Mehr passende Einträge habe ich nicht. Versuch es mit anderen Worten.",
     "english": "Diese Manpage gibt es nur auf Englisch",
-    "more": "Mehr dazu"
+    "more": "Mehr dazu",
+    "placeholders": "Ersetze {{names}} durch deine eigenen Werte.",
+    "and": "und",
+    "danger": "Achtung: Dieser Befehl löscht oder überschreibt Daten. Prüfe ihn, bevor du ihn ausführst."
   },
   "history": {
     "forgotten": "Gelernte Auswahl gelöscht",
@@ -53,5 +58,12 @@
   "manual": {
     "reading": "Manpages einlesen",
     "read": "{{pages}} Manpages eingelesen"
+  },
+  "intro": {
+    "title": "how · Linux-Befehle finden",
+    "text": "Beschreib in eigenen Worten, was du machen willst, zum Beispiel „Dateien sortieren“ oder „/tmp/alt löschen“. how sucht in den Anleitungen (Manpages) deines Systems nach passenden Befehlen."
+  },
+  "spinner": {
+    "loading": "Besorge Passierschein A38 …"
   }
 }

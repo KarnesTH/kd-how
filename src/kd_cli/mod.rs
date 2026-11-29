@@ -9,6 +9,7 @@ pub mod output;
 pub mod progress;
 pub mod prompt;
 pub mod select;
+pub mod spinner;
 pub mod style;
 pub mod terminal;
 pub mod text;

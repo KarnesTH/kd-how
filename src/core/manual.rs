@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::fnv;
 
+const PARSER_VERSION: u32 = 4;
 const FALLBACK_MANPATH: &str = "/usr/local/share/man:/usr/share/man";
 const SECTIONS: &[&str] = &["1", "8"];
 const GERMAN_DIRS: &[&str] = &["de", "de_DE", "de_DE.UTF-8", "de_DE.utf8"];
@@ -44,7 +45,24 @@ const SKIPPED_HEADERS: &[&str] = &[
 ];
 const GENERIC_OPTIONS: &[&str] = &["--help", "--version", "--usage"];
 const MAX_TAG: usize = 80;
+const TEXT_INDENT: usize = 4;
+const OPTION_WORDS: &[&str] = &["OPTION", "OPTIONS", "OPTIONEN"];
+const EXPRESSION_WORDS: &[&str] = &["expression", "ausdruck"];
+const PATH_HINTS: &[&str] = &[
+    "file", "datei", "dir", "verz", "path", "pfad", "quell", "source", "ziel", "dest", "target",
+    "archiv", "start", "url", "link", "input", "eingabe", "output", "ausgabe", "device", "gerät",
+];
+const TEXT_HINTS: &[&str] = &[
+    "muster",
+    "pattern",
+    "text",
+    "string",
+    "regex",
+    "zeichenkette",
+];
+const SAFE_CHARACTERS: &str = "._-/~*+:@=,%";
 const MAX_TEXT: usize = 1200;
+const MAX_CONTEXT: usize = 4000;
 const MIN_EXPLANATION: usize = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -59,6 +77,8 @@ pub struct Entry {
     pub kind: Kind,
     pub line: String,
     pub text: String,
+    #[serde(default)]
+    pub context: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -68,6 +88,262 @@ pub struct Page {
     pub summary: String,
     pub english: bool,
     pub entries: Vec<Entry>,
+}
+
+pub struct CommandLine {
+    pub line: String,
+    pub placeholders: Vec<String>,
+}
+
+impl Page {
+    /// Builds a command line for an entry. An example is returned as it is. Otherwise it is the
+    /// command with the parts of its synopsis: operands without brackets and `…`
+    /// (`[DATEI]…` gives `DATEI`), options and alternatives left out. An option entry adds its
+    /// first form with its argument (`-t, --target-directory=DIR` gives `-t DIR`, optional
+    /// parts in brackets are dropped) where the synopsis has `[OPTION]`, otherwise in place of
+    /// an `expression`/`Ausdruck` operand (find), otherwise right after the command. The
+    /// operands, then the option argument, are filled in order: placeholders named like a file,
+    /// directory or path take the `paths`, those named like a pattern or text take the
+    /// `texts`, others stay. Values are quoted for the shell when needed. The placeholders
+    /// left are returned with the line.
+    pub fn command(&self, entry: &Entry, paths: &[String], texts: &[String]) -> CommandLine {
+        if entry.kind == Kind::Example {
+            return CommandLine {
+                line: entry.line.clone(),
+                placeholders: Vec::new(),
+            };
+        }
+        let synopsis = self
+            .entries
+            .iter()
+            .find(|entry| entry.kind == Kind::Synopsis)
+            .map(|entry| entry.line.as_str())
+            .unwrap_or_default();
+        let mut parts = Self::synopsis_parts(&self.name, synopsis);
+        if entry.kind == Kind::Option {
+            let (flag, argument) = Self::option(&entry.line);
+            let mut option = vec![Part::Fixed(flag)];
+            option.extend(argument.map(Part::Argument));
+            let slot = parts
+                .iter()
+                .position(|part| matches!(part, Part::Options))
+                .or_else(|| {
+                    parts.iter().position(|part| {
+                        matches!(part, Part::Placeholder(word)
+                            if EXPRESSION_WORDS.contains(&word.to_lowercase().as_str()))
+                    })
+                });
+            match slot {
+                Some(index) => {
+                    parts.splice(index..=index, option);
+                }
+                None => {
+                    parts.splice(0..0, option);
+                }
+            }
+        }
+
+        let mut paths = paths.iter();
+        let mut texts = texts.iter();
+        let mut fill = |word: &str| {
+            let lower = word.to_lowercase();
+            let value = if PATH_HINTS.iter().any(|hint| lower.contains(hint)) {
+                paths.next()
+            } else if TEXT_HINTS.iter().any(|hint| lower.contains(hint)) {
+                texts.next()
+            } else {
+                None
+            };
+            value.map(|value| Part::Fixed(quote(value)))
+        };
+        for part in parts.iter_mut() {
+            if let Part::Placeholder(word) = part
+                && let Some(filled) = fill(word)
+            {
+                *part = filled;
+            }
+        }
+        for part in parts.iter_mut() {
+            if let Part::Argument(word) = part
+                && let Some(filled) = fill(word)
+            {
+                *part = filled;
+            }
+        }
+        let mut line = vec![self.name.clone()];
+        let mut placeholders = Vec::new();
+        for part in parts {
+            match part {
+                Part::Fixed(text) => line.push(text),
+                Part::Placeholder(text) | Part::Argument(text) => {
+                    if !placeholders.contains(&text) {
+                        placeholders.push(text.clone());
+                    }
+                    line.push(text);
+                }
+                Part::Options => {}
+            }
+        }
+        CommandLine {
+            line: line.join(" "),
+            placeholders,
+        }
+    }
+
+    /// Splits an option tag into its first flag and its argument; a short flag (`-t`) takes the
+    /// argument of a later form (`--target-directory=DIR`).
+    fn option(tag: &str) -> (String, Option<String>) {
+        let forms: Vec<String> = tag.split([',', ';']).map(strip_optional).collect();
+        let split = |form: &str| -> (String, String) {
+            match form.find([' ', '=']) {
+                Some(position) => (
+                    form[..position].to_string(),
+                    form[position + 1..].trim().to_string(),
+                ),
+                None => (form.to_string(), String::new()),
+            }
+        };
+        let (flag, mut argument) = split(forms.first().map_or(tag, String::as_str));
+        let short = flag.chars().count() == 2;
+        if argument.is_empty() && short {
+            argument = forms
+                .iter()
+                .skip(1)
+                .map(|form| split(form).1)
+                .find(|argument| !argument.is_empty())
+                .unwrap_or_default();
+        }
+        let usable = !argument.is_empty()
+            && !argument.contains(['{', '|', '<'])
+            && !argument.starts_with('-');
+        (flag, usable.then_some(argument))
+    }
+
+    /// Parts of the synopsis line after the command (or after the first word when the page
+    /// describes its command under another name): `[OPTION]`-like words mark where options
+    /// go, words outside brackets or alone in brackets are operands; options, `…`/`...` and
+    /// alternatives are left out.
+    fn synopsis_parts(name: &str, synopsis: &str) -> Vec<Part> {
+        let words = Self::words(synopsis);
+        let start = words
+            .iter()
+            .position(|word| word == name)
+            .map_or(1, |index| index + 1);
+        let mut parts = Vec::new();
+        for word in &words[start..] {
+            Self::read_word(word, &mut parts);
+        }
+        parts
+    }
+
+    /// Splits at whitespace outside brackets, braces and parentheses.
+    fn words(text: &str) -> Vec<String> {
+        let mut words = Vec::new();
+        let mut current = String::new();
+        let mut depth = 0i32;
+        for c in text.chars() {
+            match c {
+                '[' | '{' | '(' => depth += 1,
+                ']' | '}' | ')' => depth -= 1,
+                _ => {}
+            }
+            if c.is_whitespace() && depth <= 0 {
+                if !current.is_empty() {
+                    words.push(std::mem::take(&mut current));
+                }
+            } else {
+                current.push(c);
+            }
+        }
+        if !current.is_empty() {
+            words.push(current);
+        }
+        words
+    }
+
+    /// Reads one synopsis word: a group in brackets is read word by word unless it starts with
+    /// an option (`[-b path]`), optional suffixes are dropped (`file[.zip]`), `[OPTION]`-like
+    /// words mark where options go and plain words (also in `<>`) are operands.
+    fn read_word(word: &str, parts: &mut Vec<Part>) {
+        let word = word.trim_end_matches(['…', '.']).trim();
+        if let Some(inner) = word
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+        {
+            let inner = inner.trim();
+            if !inner.starts_with('-') {
+                for word in Self::words(inner) {
+                    Self::read_word(&word, parts);
+                }
+            }
+            return;
+        }
+        let word = strip_optional(word);
+        let word = word.trim_end_matches(['…', '.']);
+        let bare = word
+            .strip_prefix('<')
+            .and_then(|rest| rest.strip_suffix('>'))
+            .unwrap_or(word);
+        let plain = !bare.is_empty()
+            && bare
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+            && !bare.starts_with('-');
+        if plain && bare != word {
+            parts.push(Part::Placeholder(word.to_string()));
+            return;
+        }
+        let plain = !word.is_empty()
+            && word
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+            && !word.starts_with('-');
+        if !plain {
+            return;
+        }
+        if OPTION_WORDS.contains(&word.to_uppercase().as_str()) {
+            if !parts.iter().any(|part| matches!(part, Part::Options)) {
+                parts.push(Part::Options);
+            }
+        } else {
+            parts.push(Part::Placeholder(word.to_string()));
+        }
+    }
+}
+
+enum Part {
+    Fixed(String),
+    Placeholder(String),
+    Argument(String),
+    Options,
+}
+
+/// Removes optional parts in brackets: `--follow[=HOW]` gives `--follow`, `[-]K` gives `K`.
+fn strip_optional(text: &str) -> String {
+    let mut result = String::new();
+    let mut depth = 0;
+    for c in text.chars() {
+        match c {
+            '[' => depth += 1,
+            ']' if depth > 0 => depth -= 1,
+            _ if depth == 0 => result.push(c),
+            _ => {}
+        }
+    }
+    result.trim().to_string()
+}
+
+/// Puts a value in single quotes unless it only has letters, digits and `._-/~*+:@=,%`.
+fn quote(value: &str) -> String {
+    let safe = !value.is_empty()
+        && value
+            .chars()
+            .all(|c| c.is_alphanumeric() || SAFE_CHARACTERS.contains(c));
+    if safe {
+        value.to_string()
+    } else {
+        format!("'{}'", value.replace('\'', "'\\''"))
+    }
 }
 
 pub struct Source {
@@ -91,8 +367,8 @@ pub struct Manual {
 impl Manual {
     /// Collects the man pages of sections 1 and 8 from every `manpath` directory whose command
     /// is installed in `$PATH`. With `german` the `de` subdirectories are searched first, a
-    /// command keeps the first page found. The fingerprint hashes path, size and modification
-    /// time of every chosen page.
+    /// command keeps the first page found. The fingerprint hashes the parser version and path,
+    /// size and modification time of every chosen page.
     pub fn sources(german: bool) -> Sources {
         let installed = Self::installed();
         let dirs = Self::manpath();
@@ -133,7 +409,7 @@ impl Manual {
             }
         }
 
-        let mut state = Vec::new();
+        let mut state = PARSER_VERSION.to_le_bytes().to_vec();
         for source in &list {
             let meta = fs::metadata(&source.path).ok();
             let size = meta.as_ref().map_or(0, |meta| meta.len());
@@ -227,7 +503,8 @@ impl Manual {
     }
 
     /// Splits the rendered page into sections (headers start in column 0). NAME gives the
-    /// summary, SYNOPSIS and the first DESCRIPTION paragraph the synopsis entry. Every other
+    /// summary, SYNOPSIS and the first DESCRIPTION paragraph the synopsis entry, the whole
+    /// DESCRIPTION (up to 4000 characters, one paragraph per line) its context. Every other
     /// section except references, authors and the like gives option entries (tags with an
     /// indented body) and example entries (lines starting with the command).
     fn parse(source: &Source, text: &str) -> Page {
@@ -259,6 +536,7 @@ impl Manual {
         let mut summary = String::new();
         let mut synopsis = String::new();
         let mut description = String::new();
+        let mut context = String::new();
         let mut entries = Vec::new();
         for (header, body) in &sections {
             let header = header.as_str();
@@ -270,7 +548,7 @@ impl Manual {
             } else if SYNOPSIS_HEADERS.contains(&header) {
                 synopsis = body
                     .iter()
-                    .filter(|line| line.len() - line.trim_start().len() >= 7)
+                    .filter(|line| line.len() - line.trim_start().len() >= TEXT_INDENT)
                     .map(|line| line.trim())
                     .find(|line| !line.is_empty())
                     .unwrap_or_default()
@@ -280,6 +558,18 @@ impl Manual {
             } else {
                 if DESCRIPTION_HEADERS.contains(&header) {
                     description = first_paragraph(body);
+                    context = body
+                        .split(|line| line.trim().is_empty())
+                        .map(|lines| {
+                            lines
+                                .iter()
+                                .map(|line| line.trim())
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                        })
+                        .filter(|paragraph| !paragraph.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n");
                 }
                 Self::read_body(&source.name, body, &mut entries);
             }
@@ -294,6 +584,7 @@ impl Manual {
                     synopsis
                 },
                 text: Self::clip(&description),
+                context: Self::clip_to(&context, MAX_CONTEXT),
             },
         );
         let mut seen = HashSet::new();
@@ -310,7 +601,8 @@ impl Manual {
 
     /// Reads option and example entries from the lines of one section.
     ///
-    /// An option is a line starting with `-` or `+` (at least 7 spaces in) followed by lines
+    /// Lines indented less than 4 spaces (subsection headers) end a paragraph. An option is a
+    /// line starting with `-` or `+` followed by lines
     /// indented deeper; its text is the first paragraph of that body. `--help`, `--version`
     /// and `--usage` are left out. A tag that shares its line
     /// with the text (`-c     with -lt ...`) is split at the first run of two spaces.
@@ -336,7 +628,7 @@ impl Manual {
             let trimmed = line.trim();
             let depth = indent(line);
             index += 1;
-            if trimmed.is_empty() || depth < 7 {
+            if trimmed.is_empty() || depth < TEXT_INDENT {
                 end_prose(&mut prose, &mut events);
                 continue;
             }
@@ -380,6 +672,7 @@ impl Manual {
                             kind: Kind::Option,
                             line: tag.to_string(),
                             text: Self::clip(&text.join(" ")),
+                            context: String::new(),
                         });
                     }
                     continue;
@@ -435,6 +728,7 @@ impl Manual {
                 kind: Kind::Example,
                 line: line.clone(),
                 text: Self::clip(text.trim_end_matches(':').trim()),
+                context: String::new(),
             });
         }
     }
@@ -468,10 +762,15 @@ impl Manual {
 
     /// Cuts the text after `MAX_TEXT` characters at a word boundary.
     fn clip(text: &str) -> String {
-        if text.chars().count() <= MAX_TEXT {
+        Self::clip_to(text, MAX_TEXT)
+    }
+
+    /// Cuts the text after `limit` characters at a word boundary.
+    fn clip_to(text: &str, limit: usize) -> String {
+        if text.chars().count() <= limit {
             return text.to_string();
         }
-        let cut: String = text.chars().take(MAX_TEXT).collect();
+        let cut: String = text.chars().take(limit).collect();
         match cut.rsplit_once(' ') {
             Some((head, _)) => format!("{head} …"),
             None => cut,
@@ -556,7 +855,7 @@ NAME
        sort - sort lines of text files
 
 SYNOPSIS
-       sort [OPTION]... [FILE]...
+     sort [OPTION]... [FILE]...
 
 DESCRIPTION
        Write sorted concatenation of all FILE(s) to standard output.
@@ -642,6 +941,147 @@ GNU coreutils 9.4               April 2024                    SORT(1)
                 ("sort -n -r numbers.txt", "To sort numbers in reverse order"),
                 ("sort -nr numbers.txt", "To sort numbers in reverse order"),
             ]
+        );
+    }
+
+    #[test]
+    fn builds_command_lines_from_synopsis_and_options() {
+        let mut page = page();
+        page.entries[0].line = "rm [OPTION]… DATEI…".into();
+        page.name = "rm".into();
+        let option = |line: &str| Entry {
+            kind: Kind::Option,
+            line: line.into(),
+            text: String::new(),
+            context: String::new(),
+        };
+        let synopsis = page.entries[0].clone();
+        assert_eq!(page.command(&synopsis, &[], &[]).line, "rm DATEI");
+        assert_eq!(page.command(&synopsis, &[], &[]).placeholders, ["DATEI"]);
+        assert_eq!(
+            page.command(&option("-r, -R, --recursive"), &[], &[]).line,
+            "rm -r DATEI"
+        );
+        assert_eq!(
+            page.command(&option("-r, -R, --recursive"), &["/tmp/alt".into()], &[])
+                .line,
+            "rm -r /tmp/alt"
+        );
+        assert_eq!(
+            page.command(
+                &option("-t, --target-directory=VERZ"),
+                &["a".into(), "b".into()],
+                &[]
+            )
+            .line,
+            "rm -t b a"
+        );
+        assert_eq!(
+            page.command(&option("--follow[={Name|Deskriptor}]"), &[], &[])
+                .line,
+            "rm --follow DATEI"
+        );
+        assert_eq!(
+            page.command(&option("-n, --lines=[-]K"), &["x".into()], &[])
+                .line,
+            "rm -n K x"
+        );
+        assert_eq!(
+            page.command(&synopsis, &["mein file; rm x".into()], &[])
+                .line,
+            "rm 'mein file; rm x'"
+        );
+    }
+
+    #[test]
+    fn places_options_where_the_synopsis_wants_them() {
+        let page = |name: &str, synopsis: &str| Page {
+            name: name.into(),
+            section: "1".into(),
+            summary: String::new(),
+            english: false,
+            entries: vec![Entry {
+                kind: Kind::Synopsis,
+                line: synopsis.into(),
+                text: String::new(),
+                context: String::new(),
+            }],
+        };
+        let option = |line: &str| Entry {
+            kind: Kind::Option,
+            line: line.into(),
+            text: String::new(),
+            context: String::new(),
+        };
+        let find = page(
+            "find",
+            "find [-H] [-L] [-P] [-D Optionen] [Startpunkt …] [Ausdruck]",
+        );
+        assert_eq!(
+            find.command(&option("-mtime n"), &["/var/log".into()], &[])
+                .line,
+            "find /var/log -mtime n"
+        );
+        let tar = page("tar", "tar {A|c|t|x}[GnS] [ARG …]");
+        assert_eq!(
+            tar.command(&option("-x, --extract"), &[], &[]).line,
+            "tar -x ARG"
+        );
+        let zip = page(
+            "zip",
+            "zip [-aAB] [--longoption ...] [-b path] [zipfile [file ...]] [-xi list]",
+        );
+        assert_eq!(
+            zip.command(&option("-x files, --exclude files"), &["a.zip".into()], &[])
+                .line,
+            "zip -x files a.zip file"
+        );
+        let unzip = page(
+            "unzip",
+            "unzip [-Z] [-cfl[abj]] file[.zip] [file(s) ...] [-d exdir]",
+        );
+        assert_eq!(unzip.command(&option("-l"), &[], &[]).line, "unzip -l file");
+        let kill = page("kill", "kill [Optionen] <Prozesskennung> […]");
+        assert_eq!(
+            kill.command(&option("-9"), &[], &[]).line,
+            "kill -9 <Prozesskennung>"
+        );
+        let swapoff = page("swapoff", "swapon [options] [specialfile...]");
+        assert_eq!(
+            swapoff.command(&option("-a, --all"), &[], &[]).line,
+            "swapoff -a specialfile"
+        );
+        let tail = page("tail", "tail [OPTION]… [DATEI]…");
+        assert_eq!(
+            tail.command(
+                &option("-n, --lines=[+]K"),
+                &["/var/log/syslog".into()],
+                &[]
+            )
+            .line,
+            "tail -n K /var/log/syslog"
+        );
+        let last = page("last", "last [options] [username...]");
+        assert_eq!(
+            last.command(&option("-number; -n, --limit number"), &["/x".into()], &[])
+                .line,
+            "last -number username"
+        );
+        let grep = page("grep", "grep [OPTION…] MUSTER [DATEI…]");
+        assert_eq!(
+            grep.command(
+                &option("-r, --recursive"),
+                &["/etc".into()],
+                &["root".into()]
+            )
+            .line,
+            "grep -r root /etc"
+        );
+        let cp = page("cp", "cp [OPTION]… [-T] QUELLE ZIEL");
+        assert_eq!(
+            cp.command(&option("-r, --recursive"), &["a".into(), "b".into()], &[])
+                .line,
+            "cp -r a b"
         );
     }
 

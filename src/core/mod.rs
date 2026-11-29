@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use serde::Deserialize;
 
 use manual::{Kind, Manual, Page};
-use parser::{Parser, similar};
+use parser::{Parser, Question, similar, split_compound};
 use storage::Learned;
 use vectors::{Vector, VectorStore};
 
@@ -17,11 +17,14 @@ const WORDS: &[&str] = &[
     include_str!("../../data/words.en.json"),
 ];
 const PAGE_WEIGHT: f32 = 0.5;
-const SYNOPSIS_SHARE: f32 = 0.8;
+const SYNOPSIS_SHARE: f32 = 1.0;
 const CONCEPT_WEIGHT: f32 = 0.2;
+const CONCEPT_SHARE: f32 = 0.5;
 const NAME_BONUS: f32 = 0.3;
 const MIN_SCORE: f32 = 0.1;
 const SURE_PICKS: usize = 2;
+const RELATIVE_FLOOR: f32 = 0.6;
+const PER_COMMAND: usize = 2;
 const LEARNED_BOOST: f32 = 1.0;
 const SAME_QUESTION: f32 = 0.75;
 
@@ -30,10 +33,13 @@ pub struct Answer {
     pub command: String,
     pub section: String,
     pub summary: String,
-    pub kind: Kind,
     pub line: String,
+    pub title: String,
     pub text: String,
+    pub command_line: String,
+    pub placeholders: Vec<String>,
     pub english: bool,
+    pub danger: bool,
 }
 
 #[derive(Debug, PartialEq)]
@@ -48,6 +54,22 @@ struct Words {
     stopwords: Vec<String>,
     #[serde(default)]
     translations: HashMap<String, Vec<String>>,
+    danger: DangerWords,
+}
+
+#[derive(Deserialize)]
+struct DangerWords {
+    actions: Vec<String>,
+    objects: Vec<String>,
+    safe: Vec<String>,
+}
+
+/// Stems that mark an entry as dangerous: an action on an object, unless a safe phrase (like
+/// "standard output") appears.
+struct Danger {
+    actions: HashSet<String>,
+    objects: HashSet<String>,
+    safe: Vec<Vec<String>>,
 }
 
 #[derive(Default)]
@@ -67,6 +89,8 @@ enum Document {
 pub struct Finder {
     parser: Parser,
     store: VectorStore,
+    vocabulary: HashSet<String>,
+    danger: Danger,
     pages: Vec<Page>,
     documents: Vec<Document>,
     token_sets: Vec<HashSet<String>>,
@@ -75,18 +99,39 @@ pub struct Finder {
 }
 
 impl Finder {
-    /// Puts one page document and one document per entry (command name, line and text) of every
-    /// page into the vector store, plus every picked entry of the history with its question
-    /// tokens. Stopwords of all languages apply to the texts.
+    /// Puts one page document (name, the summary twice, synopsis line) and one document per
+    /// entry (command name, line and text) and per paragraph of its context of every page into
+    /// the vector store, plus every picked entry of the history with its question
+    /// tokens. Stopwords of all languages apply to the texts; compounds (see
+    /// `parser::split_compound`) also get their parts, with the words of all documents as
+    /// vocabulary.
     pub fn new(manual: Manual, history: Vec<Learned>) -> Result<Self, String> {
         let mut stopwords = Vec::new();
         let mut translations = Vec::new();
+        let mut danger_words = Vec::new();
         for text in WORDS {
             let words: Words = serde_json::from_str(text).map_err(|error| error.to_string())?;
             stopwords.extend(words.stopwords);
             translations.extend(words.translations);
+            danger_words.push(words.danger);
         }
         let parser = Parser::new(&stopwords, &translations);
+        let mut danger = Danger {
+            actions: HashSet::new(),
+            objects: HashSet::new(),
+            safe: Vec::new(),
+        };
+        for words in danger_words {
+            danger
+                .actions
+                .extend(words.actions.iter().flat_map(|word| parser.text(word)));
+            danger
+                .objects
+                .extend(words.objects.iter().flat_map(|word| parser.text(word)));
+            danger
+                .safe
+                .extend(words.safe.iter().map(|phrase| parser.text(phrase)));
+        }
 
         let mut documents = Vec::new();
         let mut texts = Vec::new();
@@ -96,15 +141,39 @@ impl Finder {
                 .entries
                 .iter()
                 .find(|entry| entry.kind == Kind::Synopsis)
-                .map(|entry| format!("{} {}", entry.line, entry.text))
+                .map(|entry| entry.line.clone())
                 .unwrap_or_default();
             page_documents.push(documents.len());
             documents.push(Document::Page);
-            texts.push(parser.text(&format!("{} {} {synopsis}", page.name, page.summary)));
+            texts.push(parser.text(&format!(
+                "{} {} {} {synopsis}",
+                page.name, page.summary, page.summary
+            )));
             for (entry_index, entry) in page.entries.iter().enumerate() {
                 documents.push(Document::Entry(page_index, entry_index));
                 texts.push(parser.text(&format!("{} {} {}", page.name, entry.line, entry.text)));
+                for paragraph in entry.context.lines() {
+                    documents.push(Document::Entry(page_index, entry_index));
+                    texts.push(parser.text(&format!("{} {paragraph}", page.name)));
+                }
             }
+        }
+        let vocabulary: HashSet<String> = texts
+            .iter()
+            .flatten()
+            .filter(|token| token.chars().count() >= 3)
+            .cloned()
+            .collect();
+        let mut compounds: HashMap<String, Vec<String>> = HashMap::new();
+        for tokens in &mut texts {
+            let mut parts = Vec::new();
+            for token in tokens.iter() {
+                let split = compounds
+                    .entry(token.clone())
+                    .or_insert_with(|| split_compound(token, &vocabulary));
+                parts.extend(split.iter().cloned());
+            }
+            tokens.extend(parts);
         }
         for learned in history.iter().filter(|learned| learned.picked) {
             if let Some((page, entry)) = Self::find(&manual.pages, &learned.command, &learned.line)
@@ -120,6 +189,8 @@ impl Finder {
                 .map(|tokens| tokens.iter().cloned().collect())
                 .collect(),
             store: VectorStore::new(&texts),
+            vocabulary,
+            danger,
             pages: manual.pages,
             documents,
             page_documents,
@@ -127,26 +198,41 @@ impl Finder {
         })
     }
 
-    /// Answers a question. Returns `Unknown` when no word of it appears in the manual.
+    /// Answers a question; its compounds get their parts like the documents. Returns `Unknown`
+    /// when no word of it appears in the manual.
     ///
     /// Earlier choices for the same question (see `same_question`) count first: an entry picked
     /// at least twice and more often than rejected is `Sure`.
     ///
-    /// Otherwise the question is compared with every document twice, with the words alone and
-    /// with their translations added, and the higher cosine similarity counts. An entry scores
-    /// half the similarity of its page plus half its own (the synopsis takes 0.8 of the page's),
-    /// plus 0.2 times the share of the question's concepts (a word with its translations) found
-    /// in the entry, plus the name bonus of its command (see `name_bonus`). Entries from 0.1 on
-    /// are kept; entries picked before get a boost, entries rejected more often than picked and
-    /// the `rejected` ones are left out. `Choices` holds the best `limit` entries, one per
-    /// command. The English question tokens are returned for the history.
+    /// Otherwise the similarity of the question with a document is half its concept similarity
+    /// (a word with its translations as alternatives, see `VectorStore::concept_similarity`)
+    /// and half the higher cosine similarity of the words alone and with translations. An entry
+    /// scores half the similarity of its page plus half its own (the synopsis takes the page's),
+    /// plus 0.2 times the share of the question's concepts found in the entry, plus the name
+    /// bonus of its command (see `name_bonus`). Kept are entries from 0.1 and at least 0.6
+    /// times the best score (rejected ones included); entries picked before get a boost,
+    /// entries rejected more often than picked and the `rejected` ones are left out. `Choices`
+    /// holds the best `limit` entries with different command lines, at most two per command.
+    /// The English question tokens are returned for the history.
     pub fn ask(
         &self,
         input: &str,
         limit: usize,
         rejected: &[(String, String)],
     ) -> (Outcome, Vec<String>) {
-        let question = self.parser.question(input);
+        let mut question = self.parser.question(input);
+        for concept in &mut question.concepts {
+            let parts = split_compound(&concept[0], &self.vocabulary);
+            for part in parts {
+                if !question.native.contains(&part) {
+                    question.native.push(part.clone());
+                }
+                if !question.english.contains(&part) {
+                    question.english.push(part.clone());
+                }
+                concept.push(part);
+            }
+        }
         let tokens = question.english.clone();
         if !tokens.iter().any(|token| self.store.knows(token)) {
             return (Outcome::Unknown, tokens);
@@ -180,15 +266,18 @@ impl Finder {
             })
             .max_by_key(|(_, vote)| vote.picks);
         if let Some((key, _)) = sure {
-            return (Outcome::Sure(self.answer(*key)), tokens);
+            return (Outcome::Sure(self.answer(*key, &question)), tokens);
         }
 
         let native: Vector = self.store.vector(&question.native);
         let english: Vector = self.store.vector(&question.english);
         let similarity = |document: usize| {
-            self.store
+            let cosine = self
+                .store
                 .similarity(&native, document)
-                .max(self.store.similarity(&english, document))
+                .max(self.store.similarity(&english, document));
+            CONCEPT_SHARE * self.store.concept_similarity(&question.concepts, document)
+                + (1.0 - CONCEPT_SHARE) * cosine
         };
         let page_scores: Vec<f32> = self
             .page_documents
@@ -227,10 +316,12 @@ impl Finder {
             *slot = slot.max(score);
         }
 
+        let top = best.values().copied().fold(0.0, f32::max);
+        let floor = MIN_SCORE.max(RELATIVE_FLOOR * top);
         let mut ranking: Vec<((usize, usize), f32)> = best
             .into_iter()
             .filter(|(key, _)| !rejected_now(key))
-            .filter(|(_, score)| *score >= MIN_SCORE)
+            .filter(|(_, score)| *score >= floor)
             .filter_map(|(key, score)| match votes.get(&key) {
                 Some(vote) if vote.rejects > vote.picks => None,
                 Some(vote) if vote.picks > 0 => Some((key, score + LEARNED_BOOST)),
@@ -239,13 +330,23 @@ impl Finder {
             .collect();
         ranking.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
 
-        let mut commands = HashSet::new();
-        let answers: Vec<Answer> = ranking
-            .into_iter()
-            .filter(|(key, _)| commands.insert(key.0))
-            .take(limit.max(1))
-            .map(|(key, _)| self.answer(key))
-            .collect();
+        let mut per_command: HashMap<usize, usize> = HashMap::new();
+        let mut lines = HashSet::new();
+        let mut answers = Vec::new();
+        for (key, _) in ranking {
+            if answers.len() >= limit.max(1) {
+                break;
+            }
+            let count = per_command.entry(key.0).or_insert(0);
+            if *count >= PER_COMMAND {
+                continue;
+            }
+            let answer = self.answer(key, &question);
+            if lines.insert(answer.command_line.clone()) {
+                *count += 1;
+                answers.push(answer);
+            }
+        }
         let outcome = if answers.is_empty() {
             Outcome::Unknown
         } else {
@@ -281,17 +382,65 @@ impl Finder {
         Some((page, entry))
     }
 
-    fn answer(&self, (page, entry): (usize, usize)) -> Answer {
+    /// Builds the answer of an entry: the command line (see `Page::command`) with the values of
+    /// the question and the placeholders left, the entry text without a trailing incomplete
+    /// sentence (one ending in `:`) and as title its first sentence, for the synopsis the
+    /// summary of the page. It is dangerous when summary, description, line and text name an
+    /// action and an object of the danger words and no safe phrase.
+    fn answer(&self, (page, entry): (usize, usize), question: &Question) -> Answer {
         let page = &self.pages[page];
         let entry = &page.entries[entry];
+        let mut text = entry.text.trim().to_string();
+        if text.ends_with(':')
+            && let Some(end) = text.rfind(". ")
+        {
+            text.truncate(end + 1);
+        }
+        let title = match entry.kind {
+            Kind::Synopsis => page.summary.clone(),
+            Kind::Option | Kind::Example if text.is_empty() => page.summary.clone(),
+            Kind::Option | Kind::Example => text
+                .split_once(". ")
+                .map_or(text.as_str(), |(first, _)| first)
+                .trim_end_matches(['.', ':'])
+                .to_string(),
+        };
+        let command = page.command(entry, &question.paths, &question.texts);
+        let description = page
+            .entries
+            .iter()
+            .find(|entry| entry.kind == Kind::Synopsis)
+            .map_or("", |entry| entry.text.as_str());
+        let checked: HashSet<String> = self
+            .parser
+            .text(&format!(
+                "{} {description} {} {}",
+                page.summary, entry.line, entry.text
+            ))
+            .into_iter()
+            .collect();
+        let danger = checked
+            .iter()
+            .any(|word| self.danger.actions.contains(word))
+            && checked
+                .iter()
+                .any(|word| self.danger.objects.contains(word))
+            && !self
+                .danger
+                .safe
+                .iter()
+                .any(|phrase| phrase.iter().all(|word| checked.contains(word)));
         Answer {
             command: page.name.clone(),
             section: page.section.clone(),
             summary: page.summary.clone(),
-            kind: entry.kind,
             line: entry.line.clone(),
-            text: entry.text.clone(),
+            title,
+            text,
+            command_line: command.line,
+            placeholders: command.placeholders,
             english: page.english,
+            danger,
         }
     }
 
@@ -332,6 +481,7 @@ mod tests {
             kind,
             line: line.into(),
             text: text.into(),
+            context: String::new(),
         }
     }
 
@@ -423,6 +573,25 @@ mod tests {
         let finder = Finder::new(manual(), Vec::new()).unwrap();
         let (outcome, _) = finder.ask("zip erstellen und ordner ausschliessen", 3, &[]);
         assert_eq!(lines(&outcome)[0], "zip -x files, --exclude files");
+    }
+
+    #[test]
+    fn warns_about_entries_that_delete_files() {
+        let finder = Finder::new(manual(), Vec::new()).unwrap();
+        let question = finder.parser.question("");
+        let find = finder
+            .pages
+            .iter()
+            .position(|page| page.name == "find")
+            .unwrap();
+        let sort = finder
+            .pages
+            .iter()
+            .position(|page| page.name == "sort")
+            .unwrap();
+        assert!(finder.answer((find, 2), &question).danger);
+        assert!(!finder.answer((find, 1), &question).danger);
+        assert!(!finder.answer((sort, 1), &question).danger);
     }
 
     #[test]
