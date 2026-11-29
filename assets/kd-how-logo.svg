@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="304" height="76" viewBox="0 0 304 76" role="img" aria-label="kd-how">
+    <style>
+        .fg { stroke: #f0ecf5; }
+        .accent { stroke: #c84cff; }
+        .muted { stroke: #5e596e; }
+        @media (prefers-color-scheme: light) {
+        .fg { stroke: #0c0a11; }
+        .accent { stroke: #b210f2; }
+        .muted { stroke: #8c869c; }
+        }
+    </style>
+    <g transform="translate(3.87 3.87) scale(0.5333)" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="4" width="120" height="120" rx="28" fill="#14111c" stroke="#251f33" stroke-width="3"/>
+        <g transform="translate(64 64) scale(1.15) translate(-64 -64)">
+            <path d="M64 36 C52 28 34 28 24 32 V94 C34 90 52 90 64 98 Z" fill="#251f33" stroke="#8c869c"
+                  stroke-width="3"/>
+            <path d="M64 36 C76 28 94 28 104 32 V94 C94 90 76 90 64 98 Z" fill="#322a44" stroke="#8c869c"
+                  stroke-width="3"/>
+            <path d="M34 50 H54 M34 62 H54 M34 74 H48" fill="none" stroke="#5e596e" stroke-width="4"/>
+            <path d="M74 50 L84 60 L74 70" fill="none" stroke="#c84cff" stroke-width="6"/>
+            <path d="M86 76 H96" fill="none" stroke="#f0ecf5" stroke-width="6"/>
+        </g>
+    </g>
+    <g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+        <path class="fg" d="M92 17 V59 M113 32 L95 47 M102 42 L114 59"/>
+        <circle class="fg" cx="136" cy="46" r="13"/>
+        <path class="fg" d="M149 17 V59"/>
+        <path class="muted" d="M163 46 H173"/>
+        <path class="accent" d="M187 17 V59 M187 46 A13 13 0 0 1 213 46 V59"/>
+        <circle class="accent" cx="240" cy="46" r="13"/>
+        <path class="accent" d="M264 33 L271 59 L279 40 L287 59 L294 33"/>
+    </g>
+</svg>

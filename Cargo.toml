@@ -2,6 +2,10 @@
 name = "kd-how"
 version = "0.1.0"
 edition = "2024"
+description = "Finds the Linux command for what you want to do, from the man pages on your system"
+authors = ["KarnesTH <p_haehnel@hotmail.de>"]
+license = "MIT"
+repository = "https://github.com/KarnesTH/kd-how"
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
@@ -12,3 +16,8 @@ serde_json = "1.0.154"
 [[bin]]
 name = "how"
 path = "src/main.rs"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
