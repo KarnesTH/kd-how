@@ -12,12 +12,20 @@
     "color": "auto, always, never",
     "lang": "auto, en, de",
     "help": "diese Hilfe",
-    "version": "Version"
+    "version": "Version",
+    "command": "nur Einträge dieses Befehls",
+    "update": "Manpages neu einlesen",
+    "add": "eigenes Beispiel hinzufügen",
+    "remove": "eigenes Beispiel entfernen",
+    "list": "eigene Beispiele auflisten",
+    "edit": "examples.txt im Editor öffnen"
   },
   "value": {
     "limit": "n",
     "color": "modus",
-    "lang": "sprache"
+    "lang": "sprache",
+    "command": "name",
+    "remove": "nr"
   },
   "prompt": {
     "query": "Was willst du machen?",
@@ -37,7 +45,8 @@
     "more": "Mehr dazu",
     "placeholders": "Ersetze {{names}} durch deine eigenen Werte.",
     "and": "und",
-    "danger": "Achtung: Dieser Befehl löscht oder überschreibt Daten. Prüfe ihn, bevor du ihn ausführst."
+    "danger": "Achtung: Dieser Befehl löscht oder überschreibt Daten. Prüfe ihn, bevor du ihn ausführst.",
+    "own": "eigenes Beispiel"
   },
   "history": {
     "forgotten": "Gelernte Auswahl gelöscht",
@@ -53,7 +62,10 @@
     "storage": "Datenverzeichnis nicht verfügbar, ohne Lernen weiter",
     "history": "Auswahl konnte nicht gespeichert oder gelöscht werden",
     "manual": "Keine Manpages gefunden. Ist man installiert?",
-    "cache": "Manpages konnten nicht zwischengespeichert werden"
+    "cache": "Manpages konnten nicht zwischengespeichert werden",
+    "examples": "examples.txt konnte nicht gelesen oder geschrieben werden",
+    "editor": "Editor konnte nicht gestartet werden: {{editor}}",
+    "command": "Zu {{name}} gibt es weder eine Manpage noch ein eigenes Beispiel"
   },
   "manual": {
     "reading": "Manpages einlesen",
@@ -65,5 +77,28 @@
   },
   "spinner": {
     "loading": "Besorge Passierschein A38 …"
+  },
+  "add": {
+    "command": "Befehl",
+    "line": "Zeile",
+    "description": "Beschreibung",
+    "tags": "Schlagwörter",
+    "not_installed": "{{name}} ist nicht installiert. Trotzdem speichern?",
+    "saved": "Beispiel gespeichert"
+  },
+  "list": {
+    "title": "Eigene Beispiele",
+    "empty": "Noch keine eigenen Beispiele"
+  },
+  "remove": {
+    "done": "Beispiel entfernt",
+    "unknown": "Kein eigenes Beispiel mit dieser Nummer"
+  },
+  "number": "Nr. {{id}}",
+  "issue": {
+    "unknown_key": "{{file}} Zeile {{line}}: unbekannter Schlüssel {{key}}",
+    "unparsable": "{{file}} Zeile {{line}}: nicht lesbar",
+    "incomplete": "{{file}} Zeile {{line}}: Nr. {{id}} ohne command oder line",
+    "duplicate": "{{file}} Zeile {{line}}: Nr. {{id}} doppelt"
   }
 }

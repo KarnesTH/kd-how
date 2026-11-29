@@ -151,6 +151,13 @@ impl Storage {
         Self::write(&self.data.join(name), text, false)
     }
 
+    /// Creates a file of the data directory when it is missing and returns its path.
+    pub fn create(&self, name: &str) -> io::Result<PathBuf> {
+        let path = self.data.join(name);
+        Self::write(&path, "", true)?;
+        Ok(path)
+    }
+
     /// Writes or appends text with mode `0600`, creating the directory with mode `0700`.
     fn write(path: &Path, text: &str, append: bool) -> io::Result<()> {
         if let Some(parent) = path.parent() {
@@ -260,6 +267,9 @@ mod tests {
         let storage = storage("data");
         assert_eq!(storage.read("manual.en.json").unwrap(), None);
         storage.store("manual.en.json", "{}").unwrap();
+        let path = storage.create("examples.txt").unwrap();
+        assert!(path.ends_with("examples.txt") && path.exists());
+        storage.create("manual.en.json").unwrap();
         assert_eq!(
             storage.read("manual.en.json").unwrap().as_deref(),
             Some("{}")

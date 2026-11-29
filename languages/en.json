@@ -12,12 +12,20 @@
     "color": "auto, always, never",
     "lang": "auto, en, de",
     "help": "this help",
-    "version": "version"
+    "version": "version",
+    "command": "only entries of this command",
+    "update": "read the manual pages again",
+    "add": "add an own example",
+    "remove": "remove an own example",
+    "list": "list own examples",
+    "edit": "open examples.txt in the editor"
   },
   "value": {
     "limit": "n",
     "color": "mode",
-    "lang": "language"
+    "lang": "language",
+    "command": "name",
+    "remove": "id"
   },
   "prompt": {
     "query": "What do you want to do?",
@@ -37,7 +45,8 @@
     "more": "More",
     "placeholders": "Replace {{names}} with your own values.",
     "and": "and",
-    "danger": "Caution: this command deletes or overwrites data. Check it before you run it."
+    "danger": "Caution: this command deletes or overwrites data. Check it before you run it.",
+    "own": "own example"
   },
   "history": {
     "forgotten": "Learned choices deleted",
@@ -53,7 +62,10 @@
     "storage": "Data directory not available, continuing without learning",
     "history": "Choice could not be saved or deleted",
     "manual": "No manual pages found. Is man installed?",
-    "cache": "Manual pages could not be cached"
+    "cache": "Manual pages could not be cached",
+    "examples": "examples.txt could not be read or written",
+    "editor": "Editor could not be started: {{editor}}",
+    "command": "There is neither a manual page nor an own example for {{name}}"
   },
   "manual": {
     "reading": "Reading manual pages",
@@ -65,5 +77,28 @@
   },
   "spinner": {
     "loading": "Getting permit A38 …"
+  },
+  "add": {
+    "command": "Command",
+    "line": "Line",
+    "description": "Description",
+    "tags": "Tags",
+    "not_installed": "{{name}} is not installed. Save anyway?",
+    "saved": "Example saved"
+  },
+  "list": {
+    "title": "Own examples",
+    "empty": "No own examples yet"
+  },
+  "remove": {
+    "done": "Example removed",
+    "unknown": "No own example with this number"
+  },
+  "number": "No. {{id}}",
+  "issue": {
+    "unknown_key": "{{file}} line {{line}}: unknown key {{key}}",
+    "unparsable": "{{file}} line {{line}}: not readable",
+    "incomplete": "{{file}} line {{line}}: no. {{id}} without command or line",
+    "duplicate": "{{file}} line {{line}}: no. {{id}} twice"
   }
 }

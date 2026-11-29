@@ -1,14 +1,17 @@
+use std::process::Command;
 use std::thread::{self, JoinHandle};
 
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{ArgAction, CommandFactory, Parser};
 use lingua_i18n_rs::prelude::*;
 
+use crate::core::examples::{Examples, Issue};
 use crate::core::manual::Manual;
 use crate::core::storage::{Config, Learned, Storage};
 use crate::core::{Answer, Finder, Outcome};
 use crate::kd_cli::bar::BarStyle;
 use crate::kd_cli::choice_prompt::Choice;
+use crate::kd_cli::confirm::Confirm;
 use crate::kd_cli::help_formatter::HelpFormatter;
 use crate::kd_cli::input::Input;
 use crate::kd_cli::output::Output;
@@ -24,6 +27,7 @@ const LANGUAGES: &[(&str, &str)] = &[
     ("en", include_str!("../languages/en.json")),
     ("de", include_str!("../languages/de.json")),
 ];
+const EXAMPLES: &str = "examples.txt";
 const EXIT_OK: i32 = 0;
 const EXIT_ERROR: i32 = 1;
 const EXIT_ARGS: i32 = 2;
@@ -40,7 +44,25 @@ struct Args {
     #[arg(short = 'n', long, value_name = "n", value_parser = clap::value_parser!(u16).range(1..))]
     limit: Option<u16>,
 
-    #[arg(long, conflicts_with = "words")]
+    #[arg(short = 'c', long, value_name = "name")]
+    command: Option<String>,
+
+    #[arg(short = 'u', long, conflicts_with_all = ["add", "remove", "list", "edit", "forget", "words", "command"])]
+    update: bool,
+
+    #[arg(short = 'a', long, conflicts_with_all = ["remove", "list", "edit", "forget", "words", "command"])]
+    add: bool,
+
+    #[arg(short = 'r', long, value_name = "id", conflicts_with_all = ["list", "edit", "forget", "words", "command"])]
+    remove: Option<u32>,
+
+    #[arg(short = 'l', long, conflicts_with_all = ["edit", "forget", "words", "command"])]
+    list: bool,
+
+    #[arg(short = 'e', long, conflicts_with_all = ["forget", "words", "command"])]
+    edit: bool,
+
+    #[arg(long, conflicts_with_all = ["words", "command"])]
     forget: bool,
 
     #[arg(long, value_name = "mode", value_parser = ["auto", "always", "never"])]
@@ -129,9 +151,32 @@ impl Cli {
             };
         }
 
-        let Some(manual) = self.manual() else {
+        if self.args.update {
+            return match self.manual(true) {
+                Some(_) => EXIT_OK,
+                None => EXIT_ERROR,
+            };
+        }
+        if self.args.add {
+            return self.add();
+        }
+        if self.args.list {
+            return self.list();
+        }
+        if let Some(id) = self.args.remove {
+            return self.remove(id);
+        }
+        if self.args.edit {
+            return self.edit();
+        }
+
+        let Some(manual) = self.manual(false) else {
             return EXIT_ERROR;
         };
+        let examples = self
+            .examples()
+            .map(|examples| examples.items)
+            .unwrap_or_default();
         let history = match &self.storage {
             Some(storage) => storage.history().unwrap_or_default(),
             None => {
@@ -139,7 +184,7 @@ impl Cli {
                 Vec::new()
             }
         };
-        let loader = thread::spawn(move || Finder::new(manual, history));
+        let loader = thread::spawn(move || Finder::new(manual, history, &examples));
 
         if self.args.words.is_empty() {
             return match self.interactive(loader) {
@@ -151,7 +196,15 @@ impl Cli {
         let Some(finder) = Self::finder(loader) else {
             return EXIT_ERROR;
         };
-        let (outcome, _) = finder.ask(&self.args.words.join(" "), self.limit(), &[]);
+        if !self.known_command(&finder) {
+            return EXIT_ERROR;
+        }
+        let (outcome, _) = finder.ask(
+            &self.args.words.join(" "),
+            self.limit(),
+            &[],
+            self.args.command.as_deref(),
+        );
         drop(spinner);
         match outcome {
             Outcome::Sure(answer) => Self::show(&answer),
@@ -180,9 +233,9 @@ impl Cli {
     }
 
     /// Loads the manual of the installed commands in the user's language. A cached manual with
-    /// the same fingerprint is used as is; otherwise all pages are read with a progress line
-    /// and the result is cached in the data directory.
-    fn manual(&self) -> Option<Manual> {
+    /// the same fingerprint is used as is unless `fresh` is set; otherwise all pages are read
+    /// with a progress line and the result is cached in the data directory.
+    fn manual(&self, fresh: bool) -> Option<Manual> {
         let german = Texts::get().german;
         let sources = Manual::sources(german);
         if sources.list.is_empty() {
@@ -191,6 +244,7 @@ impl Cli {
         }
         let name = format!("manual.{}.json", if german { "de" } else { "en" });
         if let Some(storage) = &self.storage
+            && !fresh
             && let Ok(Some(text)) = storage.read(&name)
             && let Some(manual) = Manual::from_json(&text, sources.fingerprint)
         {
@@ -236,10 +290,18 @@ impl Cli {
             return Err(PromptError::Aborted);
         };
         drop(spinner);
+        if !self.known_command(&finder) {
+            return Err(PromptError::Aborted);
+        }
 
         let mut rejected: Vec<(String, String)> = Vec::new();
         loop {
-            let (outcome, tokens) = finder.ask(&input, self.limit(), &rejected);
+            let (outcome, tokens) = finder.ask(
+                &input,
+                self.limit(),
+                &rejected,
+                self.args.command.as_deref(),
+            );
             let answers = match outcome {
                 Outcome::Sure(answer) => {
                     Self::show(&answer);
@@ -303,6 +365,184 @@ impl Cli {
         }
     }
 
+    /// Checks the command given with `--command`; prints an error when there is neither a
+    /// manual page nor an own example for it.
+    fn known_command(&self, finder: &Finder) -> bool {
+        match &self.args.command {
+            Some(name) if !finder.knows(name) => {
+                Output::error(&tw("error.command", &[("name", name)]), "");
+                false
+            }
+            _ => true,
+        }
+    }
+
+    /// Reads the own examples; prints the problems of broken blocks. `None` without a data
+    /// directory or when the file cannot be read.
+    fn examples(&self) -> Option<Examples> {
+        let storage = self.storage.as_ref()?;
+        match storage.read(EXAMPLES) {
+            Ok(text) => {
+                let examples = Examples::parse(&text.unwrap_or_default());
+                Self::issues(&examples.issues);
+                Some(examples)
+            }
+            Err(_) => {
+                Output::error(&t("error.examples"), "");
+                None
+            }
+        }
+    }
+
+    /// Prints a warning per problem in `examples.txt` with its line.
+    fn issues(issues: &[Issue]) {
+        for issue in issues {
+            let message = match issue {
+                Issue::UnknownKey { line, key } => tw(
+                    "issue.unknown_key",
+                    &[
+                        ("file", EXAMPLES),
+                        ("line", &line.to_string()),
+                        ("key", key),
+                    ],
+                ),
+                Issue::Unparsable { line } => tw(
+                    "issue.unparsable",
+                    &[("file", EXAMPLES), ("line", &line.to_string())],
+                ),
+                Issue::Incomplete { line, id } => tw(
+                    "issue.incomplete",
+                    &[
+                        ("file", EXAMPLES),
+                        ("line", &line.to_string()),
+                        ("id", &id.to_string()),
+                    ],
+                ),
+                Issue::DuplicateId { line, id } => tw(
+                    "issue.duplicate",
+                    &[
+                        ("file", EXAMPLES),
+                        ("line", &line.to_string()),
+                        ("id", &id.to_string()),
+                    ],
+                ),
+            };
+            Output::warn(&message, "");
+        }
+    }
+
+    /// Asks command, line, description and tags (prefilled with the command), confirms a command
+    /// that is not installed and appends the example.
+    fn add(&self) -> i32 {
+        let Some(storage) = &self.storage else {
+            Output::error(&t("error.storage"), "");
+            return EXIT_ERROR;
+        };
+        let Some(mut examples) = self.examples() else {
+            return EXIT_ERROR;
+        };
+        let asked = (|| -> Result<Option<(String, String, String, String)>, PromptError> {
+            let command = Input::new(&t("add.command")).text()?;
+            if !Manual::installed().contains(&command)
+                && !Confirm::new(&tw("add.not_installed", &[("name", &command)]), false).ask()?
+            {
+                return Ok(None);
+            }
+            let line = Input::new(&t("add.line")).text()?;
+            let description = Input::new(&t("add.description")).text()?;
+            let tags = Input::new(&t("add.tags")).default_value(&command).text()?;
+            Ok(Some((command, line, description, tags)))
+        })();
+        let (command, line, description, tags) = match asked {
+            Ok(Some(values)) => values,
+            Ok(None) | Err(PromptError::Aborted) => return EXIT_OK,
+            Err(PromptError::NotInteractive) => return EXIT_ERROR,
+        };
+        let tags: Vec<String> = tags.split_whitespace().map(str::to_string).collect();
+        let id = examples.add(&command, &line, &description, &tags);
+        match storage.store(EXAMPLES, examples.text()) {
+            Ok(()) => {
+                Output::success(&t("add.saved"), &tw("number", &[("id", &id.to_string())]));
+                EXIT_OK
+            }
+            Err(_) => {
+                Output::error(&t("error.examples"), "");
+                EXIT_ERROR
+            }
+        }
+    }
+
+    /// Lists the own examples with number, command line and description.
+    fn list(&self) -> i32 {
+        let Some(examples) = self.examples() else {
+            return EXIT_ERROR;
+        };
+        if examples.items.is_empty() {
+            Output::info(&t("list.empty"), "");
+            return EXIT_OK;
+        }
+        Output::section(&t("list.title"), "");
+        for example in &examples.items {
+            Output::detail(
+                &tw("number", &[("id", &example.id.to_string())]),
+                &example.line,
+            );
+            if !example.description.is_empty() {
+                Output::detail("", &example.description);
+            }
+        }
+        EXIT_OK
+    }
+
+    /// Removes the own example with the id.
+    fn remove(&self, id: u32) -> i32 {
+        let number = tw("number", &[("id", &id.to_string())]);
+        let (Some(storage), Some(mut examples)) = (&self.storage, self.examples()) else {
+            return EXIT_ERROR;
+        };
+        if !examples.remove(id) {
+            Output::error(&t("remove.unknown"), &number);
+            return EXIT_ERROR;
+        }
+        match storage.store(EXAMPLES, examples.text()) {
+            Ok(()) => {
+                Output::success(&t("remove.done"), &number);
+                EXIT_OK
+            }
+            Err(_) => {
+                Output::error(&t("error.examples"), "");
+                EXIT_ERROR
+            }
+        }
+    }
+
+    /// Creates `examples.txt` when missing and opens it in `$VISUAL`, `$EDITOR` or `vi`. The
+    /// editor value is split at whitespace into program and arguments.
+    fn edit(&self) -> i32 {
+        let Some(path) = self
+            .storage
+            .as_ref()
+            .and_then(|storage| storage.create(EXAMPLES).ok())
+        else {
+            Output::error(&t("error.examples"), "");
+            return EXIT_ERROR;
+        };
+        let editor = ["VISUAL", "EDITOR"]
+            .iter()
+            .filter_map(|name| std::env::var(name).ok())
+            .find(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| "vi".into());
+        let mut parts = editor.split_whitespace();
+        let program = parts.next().unwrap_or("vi");
+        match Command::new(program).args(parts).arg(&path).status() {
+            Ok(status) if status.success() => EXIT_OK,
+            _ => {
+                Output::error(&tw("error.editor", &[("editor", &editor)]), "");
+                EXIT_ERROR
+            }
+        }
+    }
+
     /// Appends the picked or rejected answer with the question tokens to the history.
     fn remember(&self, answer: &Answer, tokens: &[String], picked: bool) {
         let Some(storage) = &self.storage else {
@@ -324,7 +564,12 @@ impl Cli {
     /// placeholders to replace, a note when the page exists only in English and where to read
     /// more.
     fn show(answer: &Answer) {
-        Output::section(&format!("{} · {}", answer.command, answer.summary), "");
+        let title = if answer.own {
+            format!("{} · {}", answer.command, t("answer.own"))
+        } else {
+            format!("{} · {}", answer.command, answer.summary)
+        };
+        Output::section(&title, "");
         Output::value(&answer.command_line);
         if answer.danger {
             Output::warn(&t("answer.danger"), "");
@@ -349,10 +594,12 @@ impl Cli {
             Output::info(&t("answer.english"), "");
         }
         Terminal::write("\n");
-        Output::detail(
-            &t("answer.more"),
-            &format!("man {} {}", answer.section, answer.command),
-        );
+        let page = if answer.section.is_empty() {
+            format!("man {}", answer.command)
+        } else {
+            format!("man {} {}", answer.section, answer.command)
+        };
+        Output::detail(&t("answer.more"), &page);
     }
 
     /// Prints the text muted and wrapped at word boundaries to the terminal width (at most 72

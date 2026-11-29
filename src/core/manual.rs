@@ -87,6 +87,8 @@ pub struct Page {
     pub section: String,
     pub summary: String,
     pub english: bool,
+    #[serde(default)]
+    pub own: bool,
     pub entries: Vec<Entry>,
 }
 
@@ -595,6 +597,7 @@ impl Manual {
             section: source.section.clone(),
             summary,
             english: source.english,
+            own: false,
             entries,
         }
     }
@@ -809,7 +812,7 @@ impl Manual {
     }
 
     /// Collects the names of all executable files in the absolute `$PATH` directories.
-    fn installed() -> HashSet<String> {
+    pub fn installed() -> HashSet<String> {
         let mut tools = HashSet::new();
         let Some(path) = env::var_os("PATH") else {
             return tools;
@@ -1000,6 +1003,7 @@ GNU coreutils 9.4               April 2024                    SORT(1)
             section: "1".into(),
             summary: String::new(),
             english: false,
+            own: false,
             entries: vec![Entry {
                 kind: Kind::Synopsis,
                 line: synopsis.into(),

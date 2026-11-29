@@ -1,3 +1,4 @@
+pub mod examples;
 pub mod manual;
 pub mod parser;
 pub mod storage;
@@ -7,7 +8,8 @@ use std::collections::{HashMap, HashSet};
 
 use serde::Deserialize;
 
-use manual::{Kind, Manual, Page};
+use examples::Example;
+use manual::{Entry, Kind, Manual, Page};
 use parser::{Parser, Question, similar, split_compound};
 use storage::Learned;
 use vectors::{Vector, VectorStore};
@@ -39,6 +41,7 @@ pub struct Answer {
     pub command_line: String,
     pub placeholders: Vec<String>,
     pub english: bool,
+    pub own: bool,
     pub danger: bool,
 }
 
@@ -99,13 +102,32 @@ pub struct Finder {
 }
 
 impl Finder {
-    /// Puts one page document (name, the summary twice, synopsis line) and one document per
+    /// Adds every own example as a page of its own (marked as own) with one example entry whose
+    /// context are its tags. Puts one page document (name, the summary twice, synopsis line)
+    /// and one document per
     /// entry (command name, line and text) and per paragraph of its context of every page into
     /// the vector store, plus every picked entry of the history with its question
     /// tokens. Stopwords of all languages apply to the texts; compounds (see
     /// `parser::split_compound`) also get their parts, with the words of all documents as
     /// vocabulary.
-    pub fn new(manual: Manual, history: Vec<Learned>) -> Result<Self, String> {
+    pub fn new(
+        mut manual: Manual,
+        history: Vec<Learned>,
+        examples: &[Example],
+    ) -> Result<Self, String> {
+        manual.pages.extend(examples.iter().map(|example| Page {
+            name: example.command.clone(),
+            section: String::new(),
+            summary: example.description.clone(),
+            english: false,
+            own: true,
+            entries: vec![Entry {
+                kind: Kind::Example,
+                line: example.line.clone(),
+                text: example.description.clone(),
+                context: example.tags.join(" "),
+            }],
+        }));
         let mut stopwords = Vec::new();
         let mut translations = Vec::new();
         let mut danger_words = Vec::new();
@@ -213,12 +235,14 @@ impl Finder {
     /// times the best score (rejected ones included); entries picked before get a boost,
     /// entries rejected more often than picked and the `rejected` ones are left out. `Choices`
     /// holds the best `limit` entries with different command lines, at most two per command.
-    /// The English question tokens are returned for the history.
+    /// With `only` just the entries of that command count. The English question tokens are
+    /// returned for the history.
     pub fn ask(
         &self,
         input: &str,
         limit: usize,
         rejected: &[(String, String)],
+        only: Option<&str>,
     ) -> (Outcome, Vec<String>) {
         let mut question = self.parser.question(input);
         for concept in &mut question.concepts {
@@ -262,7 +286,10 @@ impl Finder {
         let sure = votes
             .iter()
             .filter(|(key, vote)| {
-                vote.picks >= SURE_PICKS && vote.picks > vote.rejects && !rejected_now(key)
+                vote.picks >= SURE_PICKS
+                    && vote.picks > vote.rejects
+                    && !rejected_now(key)
+                    && only.is_none_or(|name| self.pages[key.0].name == name)
             })
             .max_by_key(|(_, vote)| vote.picks);
         if let Some((key, _)) = sure {
@@ -298,6 +325,9 @@ impl Finder {
             let Document::Entry(page, entry) = *document else {
                 continue;
             };
+            if only.is_some_and(|name| self.pages[page].name != name) {
+                continue;
+            }
             let found = question
                 .concepts
                 .iter()
@@ -355,6 +385,11 @@ impl Finder {
         (outcome, tokens)
     }
 
+    /// Checks whether a manual page or an own example exists for the command.
+    pub fn knows(&self, command: &str) -> bool {
+        self.pages.iter().any(|page| page.name == command)
+    }
+
     /// Bonus for a page whose command the question names: 0.3 when a word is the command,
     /// 0.15 when the command starts or ends with a word of at least three characters (`zip` in
     /// `unzip`).
@@ -372,14 +407,16 @@ impl Finder {
         }
     }
 
-    /// Finds page and entry index of a command's entry line.
+    /// Finds page and entry index of a command's entry line among all pages of the command.
     fn find(pages: &[Page], command: &str, line: &str) -> Option<(usize, usize)> {
-        let page = pages.iter().position(|page| page.name == command)?;
-        let entry = pages[page]
-            .entries
+        pages
             .iter()
-            .position(|entry| entry.line == line)?;
-        Some((page, entry))
+            .enumerate()
+            .filter(|(_, page)| page.name == command)
+            .find_map(|(index, page)| {
+                let entry = page.entries.iter().position(|entry| entry.line == line)?;
+                Some((index, entry))
+            })
     }
 
     /// Builds the answer of an entry: the command line (see `Page::command`) with the values of
@@ -440,6 +477,7 @@ impl Finder {
             command_line: command.line,
             placeholders: command.placeholders,
             english: page.english,
+            own: page.own,
             danger,
         }
     }
@@ -474,7 +512,6 @@ pub fn fnv(bytes: &[u8]) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use manual::Entry;
 
     fn entry(kind: Kind, line: &str, text: &str) -> Entry {
         Entry {
@@ -491,6 +528,7 @@ mod tests {
             section: "1".into(),
             summary: summary.into(),
             english,
+            own: false,
             entries,
         };
         Manual {
@@ -562,22 +600,22 @@ mod tests {
 
     #[test]
     fn offers_the_fitting_command_first() {
-        let finder = Finder::new(manual(), Vec::new()).unwrap();
-        let (outcome, _) = finder.ask("Dateien sortieren", 3, &[]);
+        let finder = Finder::new(manual(), Vec::new(), &[]).unwrap();
+        let (outcome, _) = finder.ask("Dateien sortieren", 3, &[], None);
         assert!(matches!(outcome, Outcome::Choices(_)));
         assert!(lines(&outcome)[0].starts_with("sort "));
     }
 
     #[test]
     fn translates_into_english_pages_and_names_the_command() {
-        let finder = Finder::new(manual(), Vec::new()).unwrap();
-        let (outcome, _) = finder.ask("zip erstellen und ordner ausschliessen", 3, &[]);
+        let finder = Finder::new(manual(), Vec::new(), &[]).unwrap();
+        let (outcome, _) = finder.ask("zip erstellen und ordner ausschliessen", 3, &[], None);
         assert_eq!(lines(&outcome)[0], "zip -x files, --exclude files");
     }
 
     #[test]
     fn warns_about_entries_that_delete_files() {
-        let finder = Finder::new(manual(), Vec::new()).unwrap();
+        let finder = Finder::new(manual(), Vec::new(), &[]).unwrap();
         let question = finder.parser.question("");
         let find = finder
             .pages
@@ -595,18 +633,43 @@ mod tests {
     }
 
     #[test]
+    fn finds_own_examples_and_searches_only_one_command() {
+        let example = Example {
+            id: 1,
+            command: "tar".into(),
+            line: "tar -czf backup.tar.gz --exclude=node_modules projekt".into(),
+            description: "Projekt ohne node_modules sichern".into(),
+            tags: vec!["sicherung".into()],
+        };
+        let finder = Finder::new(manual(), Vec::new(), &[example]).unwrap();
+        let (outcome, _) = finder.ask("projekt sichern ohne node_modules", 3, &[], None);
+        let Outcome::Choices(answers) = outcome else {
+            panic!("no choices");
+        };
+        assert!(answers[0].own);
+        assert_eq!(
+            answers[0].command_line,
+            "tar -czf backup.tar.gz --exclude=node_modules projekt"
+        );
+
+        let (outcome, _) = finder.ask("Dateien löschen", 3, &[], Some("sort"));
+        assert!(lines(&outcome).iter().all(|line| line.starts_with("sort ")));
+        assert!(finder.knows("tar") && !finder.knows("gibtsnicht"));
+    }
+
+    #[test]
     fn admits_when_no_word_is_known() {
-        let finder = Finder::new(manual(), Vec::new()).unwrap();
-        let (outcome, _) = finder.ask("wie wird das wetter", 3, &[]);
+        let finder = Finder::new(manual(), Vec::new(), &[]).unwrap();
+        let (outcome, _) = finder.ask("wie wird das wetter", 3, &[], None);
         assert_eq!(outcome, Outcome::Unknown);
     }
 
     #[test]
     fn leaves_out_rejected_entries_and_offers_the_next() {
-        let finder = Finder::new(manual(), Vec::new()).unwrap();
-        let (first, _) = finder.ask("Dateien sortieren", 1, &[]);
+        let finder = Finder::new(manual(), Vec::new(), &[]).unwrap();
+        let (first, _) = finder.ask("Dateien sortieren", 1, &[], None);
         let rejected = vec![("sort".to_string(), "sort [OPTION]… [DATEI]…".to_string())];
-        let (second, _) = finder.ask("Dateien sortieren", 1, &rejected);
+        let (second, _) = finder.ask("Dateien sortieren", 1, &rejected, None);
         assert_eq!(lines(&first), ["sort sort [OPTION]… [DATEI]…"]);
         assert_ne!(lines(&second), lines(&first));
     }
@@ -614,20 +677,20 @@ mod tests {
     #[test]
     fn learns_from_picks_and_becomes_sure_after_two() {
         let question = "alte Dateien löschen";
-        let tokens = Finder::new(manual(), Vec::new())
+        let tokens = Finder::new(manual(), Vec::new(), &[])
             .unwrap()
-            .ask(question, 3, &[])
+            .ask(question, 3, &[], None)
             .1;
         let once = vec![learned(true, "find", "-mtime n", &tokens)];
-        let finder = Finder::new(manual(), once.clone()).unwrap();
-        let (outcome, _) = finder.ask(question, 3, &[]);
+        let finder = Finder::new(manual(), once.clone(), &[]).unwrap();
+        let (outcome, _) = finder.ask(question, 3, &[], None);
         assert!(matches!(outcome, Outcome::Choices(_)));
         assert_eq!(lines(&outcome)[0], "find -mtime n");
 
         let mut twice = once;
         twice.push(learned(true, "find", "-mtime n", &tokens));
-        let finder = Finder::new(manual(), twice).unwrap();
-        let (outcome, _) = finder.ask("alte Dateien loschen", 3, &[]);
+        let finder = Finder::new(manual(), twice, &[]).unwrap();
+        let (outcome, _) = finder.ask("alte Dateien loschen", 3, &[], None);
         assert!(matches!(outcome, Outcome::Sure(_)));
         assert_eq!(lines(&outcome), ["find -mtime n"]);
     }
@@ -635,13 +698,13 @@ mod tests {
     #[test]
     fn leaves_out_entries_rejected_more_often_than_picked() {
         let question = "Dateien sortieren";
-        let tokens = Finder::new(manual(), Vec::new())
+        let tokens = Finder::new(manual(), Vec::new(), &[])
             .unwrap()
-            .ask(question, 3, &[])
+            .ask(question, 3, &[], None)
             .1;
         let history = vec![learned(false, "sort", "sort [OPTION]… [DATEI]…", &tokens)];
-        let finder = Finder::new(manual(), history).unwrap();
-        let (outcome, _) = finder.ask(question, 3, &[]);
+        let finder = Finder::new(manual(), history, &[]).unwrap();
+        let (outcome, _) = finder.ask(question, 3, &[], None);
         assert!(!lines(&outcome).contains(&"sort sort [OPTION]… [DATEI]…".to_string()));
     }
 
