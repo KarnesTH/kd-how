@@ -9,12 +9,20 @@ const LABEL_WIDTH: usize = 10;
 pub struct Output;
 
 impl Output {
-    /// Prints the logo lines in bold accent, the subtitle muted below (skipped when empty) and an
-    /// empty line.
-    pub fn banner(logo: &[&str], subtitle: &str) {
+    /// Prints every logo line bold as `[head, separator, tail]` in text, muted and accent, the
+    /// subtitle muted below (skipped when empty) and an empty line.
+    pub fn banner(logo: &[[&str; 3]], subtitle: &str) {
+        let colors = [Theme::TEXT, Theme::MUTED, Theme::ACCENT];
         let mut out: Vec<String> = logo
             .iter()
-            .map(|line| Style::paint(line, Theme::ACCENT, true))
+            .map(|parts| {
+                parts
+                    .iter()
+                    .zip(colors)
+                    .filter(|(part, _)| !part.is_empty())
+                    .map(|(part, color)| Style::paint(part, color, true))
+                    .collect()
+            })
             .collect();
         if !subtitle.is_empty() {
             out.push(Style::paint(subtitle, Theme::MUTED, false));

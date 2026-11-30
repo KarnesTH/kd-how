@@ -5,6 +5,7 @@ pub mod choice_prompt;
 pub mod confirm;
 pub mod help_formatter;
 pub mod input;
+pub mod logo;
 pub mod output;
 pub mod progress;
 pub mod prompt;

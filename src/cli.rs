@@ -14,6 +14,7 @@ use crate::kd_cli::choice_prompt::Choice;
 use crate::kd_cli::confirm::Confirm;
 use crate::kd_cli::help_formatter::HelpFormatter;
 use crate::kd_cli::input::Input;
+use crate::kd_cli::logo::Logo;
 use crate::kd_cli::output::Output;
 use crate::kd_cli::progress::{Progress, ProgressUnit};
 use crate::kd_cli::prompt::PromptError;
@@ -127,11 +128,12 @@ impl Cli {
 
     fn dispatch(&self) -> i32 {
         if self.args.help {
+            Output::banner(Logo::LINES, "");
             Self::help().print();
             return EXIT_OK;
         }
         if self.args.version {
-            Terminal::write(&format!("how {}\n", env!("CARGO_PKG_VERSION")));
+            Output::banner(Logo::LINES, env!("CARGO_PKG_VERSION"));
             return EXIT_OK;
         }
         if self.args.forget {

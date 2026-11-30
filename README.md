@@ -1,10 +1,9 @@
-<!--suppress HtmlDeprecatedAttribute -->
 <p align="center">
     <img src="assets/kd-how-logo.svg" alt="kd-how" width="320" />
 </p>
 
 <p align="center">
-    <img src="https://img.shields.io/badge/version-0.1.0-b210f2" alt="Version 0.1.0" />
+    <img src="https://img.shields.io/badge/version-0.2.0-b210f2" alt="Version 0.2.0" />
     <img src="https://img.shields.io/badge/Rust-2024-dea584?logo=rust&logoColor=white" alt="Rust 2024" />
     <img src="https://img.shields.io/badge/platform-Linux-8c869c?logo=linux&logoColor=white" alt="Platform: Linux" />
     <img src="https://img.shields.io/badge/languages-English_%7C_German-5e596e" alt="Languages: English | German" />
